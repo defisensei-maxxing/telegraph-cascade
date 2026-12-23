@@ -74,7 +74,7 @@ async function main() {
   const mcpInit = await callHandler(mcpHandler, { method: "POST", url: "/api/mcp", body: { jsonrpc: "2.0", id: 1, method: "initialize" } });
   assert.equal(mcpInit.json.result.serverInfo.name, "telegraph-cascade-mcp");
   const mcpList = await callHandler(mcpHandler, { method: "POST", url: "/api/mcp", body: { jsonrpc: "2.0", id: 2, method: "tools/list" } });
-  assert.equal(mcpList.json.result.tools.length, 5);
+  assert.equal(mcpList.json.result.tools.length, 6);
   const mcpCall = await callHandler(mcpHandler, {
     method: "POST",
     url: "/api/mcp",
@@ -95,7 +95,7 @@ async function main() {
   assert.equal(mkt.statusCode, 200);
   assert.equal(mkt.json.quotes.length, 8);
 
-  // 8. /api/investigate live Sydney specialist Miner execution
+  // 8. /api/investigate live Dual-Miner LIS Consensus + new Australian ASX Equity (#7046)
   const inv = await callHandler(investigateHandler, {
     method: "POST",
     url: "/api/investigate",
@@ -107,7 +107,21 @@ async function main() {
   });
   assert.equal(inv.statusCode, 200);
   assert.equal(inv.json.ok, true);
+  assert.equal(inv.json.consensus.providersQueried, 2);
   assert.ok(inv.json.autonomousFollowUpQuestions.length >= 2);
+
+  const asxInv = await callHandler(investigateHandler, {
+    method: "POST",
+    url: "/api/investigate",
+    body: {
+      incidentId: "au-woolworths-dc",
+      intent: "STOCK_PRICE_ASX_EQUITY",
+      question: "What is the current share price of WOW on the ASX in Australian dollars?"
+    }
+  });
+  assert.equal(asxInv.statusCode, 200);
+  assert.equal(asxInv.json.ok, true);
+  assert.ok(Number(asxInv.json.answer.price_aud) > 0);
 
   console.log("API, MCP, Brier, Zero-Lookahead Replay, Webhook HMAC and Live Telegraph Miner tests: ALL PASSED");
 }

@@ -437,9 +437,18 @@ function renderLiveView(root) {
     const resBox = el("div", "delta-callout");
     if (state.liveInvestigation.ok) {
       const p = state.liveInvestigation.provenance || {};
-      resBox.appendChild(
-        el("strong", "", `Verified Live via ${p.minerSlug} (#${p.minerRegistrationId}) in ${p.latencyMs} ms · Epoch ${p.telegraphEpoch || "live"}`)
+      const cons = state.liveInvestigation.consensus || {};
+      const topRow = el("div", "inc-card-top");
+      topRow.append(
+        el("strong", "", `Primary: ${p.minerSlug} (#${p.minerRegistrationId}) · ${p.latencyMs} ms · Epoch ${p.telegraphEpoch || "live"}`),
+        el("span", cons.consensusStatus === "CORROBORATED_2_OF_2" ? "badge badge-ok" : "badge badge-med", cons.consensusStatus || p.verificationMode || "VERIFIED")
       );
+      resBox.appendChild(topRow);
+      if (cons.peerMiner) {
+        resBox.appendChild(
+          el("span", "inc-title-sm", `Peer LIS Consensus Miner: ${cons.peerMiner.slug} (#${cons.peerMiner.minerId}) · ${cons.peerMiner.latencyMs} ms${cons.peerMiner.summary ? " | " + String(cons.peerMiner.summary).slice(0, 140) : ""}`)
+        );
+      }
       resBox.appendChild(el("p", "panel-sub", state.liveInvestigation.materialChangeAssessment?.summary || ""));
       const pre = el("pre", "code-box", JSON.stringify(state.liveInvestigation.answer, null, 2));
       resBox.appendChild(pre);
@@ -461,6 +470,21 @@ function renderLiveView(root) {
     }
     streamPanel.appendChild(resBox);
   }
+
+  // Quick Australian Specialist Triggers (#7046 ASX Equity, #7047 AEMO NEM Grid, #7048 Critical Infra Radar, #7049 Cyber IOC)
+  const auQuick = el("div", "input-row");
+  [
+    ["ASX Equity (#7046)", "STOCK_PRICE_ASX_EQUITY", `What is the current share price of ${(inc.asxTicker || "WOW.AX").replace(".AX", "")} on the ASX in Australian dollars?`],
+    ["AEMO NEM NSW1 (#7047)", "GRID_POWER_PRICE_GENERAL", "What is the wholesale electricity price at node_or_zone NSW1 for interval_start 2026-12-23T06:00:00Z?"],
+    ["Critical Infra Filings (#7048)", "REGULATORY_FILING_MONITOR_GENERAL", "Verify recent cybersecurity critical infrastructure filings on the Federal Register."],
+    ["KEV + EPSS IOC (#7049)", "THREAT_INTELLIGENCE_INDICATOR", "Is CVE-2024-3094 actively exploited in CISA KEV and FIRST EPSS?"]
+  ].forEach(([lbl, intentKey, qStr]) => {
+    const qb = el("button", "btn-secondary", lbl);
+    qb.type = "button";
+    qb.addEventListener("click", () => runLiveInvestigation(inc, intentKey, qStr));
+    auQuick.appendChild(qb);
+  });
+  streamPanel.appendChild(auQuick);
 
   // Services Affected + Explicit Unknowns two-column strip
   const svcCols = el("div", "two-col");

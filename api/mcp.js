@@ -6,6 +6,7 @@ import {
   simulateDetonation,
   evaluateFootprint
 } from "./_lib/cascade-data.js";
+import { runCascadeInvestigation, MINER_ROUTES } from "./investigate.js";
 
 const TOOLS = [
   {
@@ -60,6 +61,19 @@ const TOOLS = [
     name: "cascade_calibration_ledger",
     description: "Inspect historical forecast Brier calibration score and resolved vs unresolved prediction records.",
     inputSchema: { type: "object", properties: {} }
+  },
+  {
+    name: "cascade_investigate",
+    description: "Execute a live Sydney Telegraph specialist Miner investigation (with dual-miner LIS consensus diffing and autonomous next-hop question generation).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        incidentId: { type: "string" },
+        intent: { type: "string", enum: Object.keys(MINER_ROUTES) },
+        question: { type: "string" }
+      },
+      required: ["intent", "question"]
+    }
   }
 ];
 
@@ -146,6 +160,9 @@ export default async function handler(req, res) {
       payload = evaluateFootprint(args);
     } else if (name === "cascade_calibration_ledger") {
       payload = { metrics: computeBrierMetrics(CALIBRATION_LEDGER), ledger: CALIBRATION_LEDGER };
+    } else if (name === "cascade_investigate") {
+      const inv = await runCascadeInvestigation(args);
+      payload = inv.payload;
     } else {
       res.statusCode = 200;
       res.end(JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32601, message: `Unknown tool: ${name}` } }));
