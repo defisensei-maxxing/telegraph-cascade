@@ -9,15 +9,17 @@ import {
   INCIDENTS,
   DETONATE_TARGETS,
   CALIBRATION_LEDGER,
-  computeBrierMetrics
+  computeBrierMetrics,
 } from "../api/_lib/cascade-data.js";
 
 const root = process.cwd();
 const mcpPath = path.join(root, "public", "data", "cascade-mcp-receipts.json");
-const mcp = fs.existsSync(mcpPath) ? JSON.parse(fs.readFileSync(mcpPath, "utf8")) : { total_escrow_calls: 0, asx_quotes: [], mcp_investigations: [] };
+const mcp = fs.existsSync(mcpPath)
+  ? JSON.parse(fs.readFileSync(mcpPath, "utf8"))
+  : { total_escrow_calls: 0, asx_quotes: [], mcp_investigations: [] };
 
 const seed = {
-  bakedAt: new Date().toISOString(),
+  bakedAt: mcp.generated_at,
   sociSectors: SOCI_SECTORS,
   hubs: AU_HUBS,
   incidents: INCIDENTS,
@@ -26,9 +28,9 @@ const seed = {
   detonateTargets: DETONATE_TARGETS,
   calibration: {
     metrics: computeBrierMetrics(CALIBRATION_LEDGER),
-    ledger: CALIBRATION_LEDGER
+    ledger: CALIBRATION_LEDGER,
   },
-  mcpEvidence: mcp
+  mcpEvidence: mcp,
 };
 
 const outPath = path.join(root, "public", "data", "cascade-seed.js");

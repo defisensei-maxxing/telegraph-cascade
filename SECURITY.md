@@ -1,18 +1,13 @@
-# Security Architecture and Threat Model
+# Trust boundaries
 
-Telegraph Cascade is hardened for enterprise and government review across client rendering, upstream Telegraph Miner execution and external agent MCP access.
+| Input | Control | Check |
+|---|---|---|
+| URL and stored profile | Known case IDs, catalog selections and bounded names. Text goes into DOM text nodes. | `tools/e2e_verify.mjs` |
+| Publisher and miner | Compare URL, title and statement against a separate publisher read. Discovery accepts only a constrained publisher path. | `tools/signals.test.mjs` |
+| API input | Size-bounded JSON. Only configured provider endpoints and case sources receive requests. | `tools/test_api.mjs` and `tools/signals.test.mjs` |
+| Replay | Project a prefix of the record before returning it to REST or MCP. | `tools/test_api.mjs` |
+| Scheduled writes | Server-only cron authorisation. Conditional private Blob writes retain prior observations. | `tools/signals.test.mjs` and a repeat monitor run |
+| Webhooks | Server-selected HTTPS destination. Sign the exact change set. The example endpoint uses a separate public test key. | `tools/signals.test.mjs` |
+| Browser | Same-origin assets, strict CSP, no inline scripts, no framing and no remote map tiles. | `tools/e2e_verify.mjs` |
 
-## Trust Boundaries
-
-1. **Browser Client (`public/`)**: Untrusted `localStorage` and URL route parameters.
-2. **Serverless Edge/Node API (`api/`, `syd1`)**: Untrusted JSON request bodies, query strings and external network responses from specialist Miners and market feeds.
-3. **Upstream Intelligence Providers**: Live Telegraph Miners (`asuraproof.vercel.app`, `official-sanctions-screen.vercel.app`), `devnode.telegraphprotocol.com` and ASX market endpoints.
-
-## Controls Verified by `verify.sh`
-
-- **Strict Content Security Policy**: `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://devnode.telegraphprotocol.com; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'`. Zero inline scripts and zero inline `style=` attributes exist in HTML.
-- **Clickjacking and MIME Hardening**: `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, HSTS and a deny-all `Permissions-Policy`, backed by a client frame-bust guard in `/theme-init.js`.
-- **XSS-Free DOM Construction**: Every UI element and SVG map node is constructed through `document.createElement`, `document.createElementNS` and `.textContent`. Dynamic meter widths are set via CSSOM `style.setProperty('--pct', ...)`.
-- **Bounded Upstream Execution**: `/api/investigate` allowlists exact Telegraph Intent keys and Miner origins, enforces a 1,200-character question cap and wraps upstream fetches in `AbortController` timeouts (22s max).
-- **Epistemic Isolation**: Simulated disruptions (`/api/detonate`) carry an explicit `simulation: true` flag and `demo · simulation` badge and never mutate Live incident state or the Brier calibration ledger.
-- **Credential Hygiene**: Zero API keys or private keys exist in repository files, environment variables on the static client or command-line arguments.
+Run `bash verify.sh` to check the application. For a deployed browser check set `CASCADE_BASE` to the site origin when running `node tools/e2e_verify.mjs`.

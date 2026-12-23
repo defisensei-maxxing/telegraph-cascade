@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { INCIDENTS } from "./_lib/cascade-data.js";
+import { input, send } from "./_lib/io.js";
 
 export default async function handler(req, res) {
   res.setHeader("content-type", "application/json; charset=utf-8");
@@ -8,16 +9,14 @@ export default async function handler(req, res) {
   let body = {};
   if (req.method === "POST") {
     try {
-      const chunks = [];
-      for await (const ch of req) chunks.push(ch);
-      body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+      body = await input(req);
     } catch {
-      body = {};
+      return send(res, { ok: false, error: "Invalid request" }, 400);
     }
   }
 
-  const incidentId = String(body.incidentId || "au-woolworths-dc").slice(0, 40);
-  const inc = INCIDENTS.find((x) => x.id === incidentId) || INCIDENTS[0];
+  const inc = INCIDENTS.find((x) => x.id === (body.incidentId ?? INCIDENTS[0].id));
+  if (!inc) return send(res, { ok: false, error: "Unknown incident" }, 400);
   const eventPayload = {
     event: "cascade.incident.material_delta",
     eventId: `evt_${crypto.randomBytes(6).toString("hex")}`,
@@ -29,7 +28,7 @@ export default async function handler(req, res) {
     affectedStates: inc.affectedStates,
     sociSectors: inc.sociSectors,
     whatChanged: inc.whatChanged,
-    baselineExposureAudM: inc.scenarios.baseline.revenueExposedAudM
+    simulation: inc.scenarios.baseline,
   };
 
   const signingPreviewSecret = "whsec_cascade_demo_verifier_v1";
@@ -37,20 +36,22 @@ export default async function handler(req, res) {
   const signature = "sha256=" + crypto.createHmac("sha256", signingPreviewSecret).update(bodyStr).digest("hex");
 
   res.statusCode = 200;
-  res.end(JSON.stringify({
-    ok: true,
-    webhookSpec: {
-      headerSignature: "X-Cascade-Signature-256",
-      algorithm: "HMAC-SHA256",
-      events: ["cascade.incident.opened", "cascade.incident.material_delta", "cascade.prediction.resolved", "cascade.footprint.alert"]
-    },
-    sampleSignedDelivery: {
-      headers: {
-        "Content-Type": "application/json",
-        "X-Cascade-Event": "cascade.incident.material_delta",
-        "X-Cascade-Signature-256": signature
+  res.end(
+    JSON.stringify({
+      ok: true,
+      webhookSpec: {
+        headerSignature: "X-Cascade-Signature-256",
+        algorithm: "HMAC-SHA256",
+        events: ["cascade.incident.material_delta"],
       },
-      payload: eventPayload
-    }
-  }));
+      sampleSignedDelivery: {
+        headers: {
+          "Content-Type": "application/json",
+          "X-Cascade-Event": "cascade.incident.material_delta",
+          "X-Cascade-Signature-256": signature,
+        },
+        payload: eventPayload,
+      },
+    }),
+  );
 }

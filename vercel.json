@@ -2,7 +2,8 @@
   "version": 2,
   "regions": ["syd1"],
   "buildCommand": "",
-  "installCommand": "",
+  "installCommand": "npm ci --omit=dev --ignore-scripts",
+  "crons": [{ "path": "/api/signals?run=1", "schedule": "0 5 * * *" }],
   "headers": [
     {
       "source": "/(.*)",
@@ -20,6 +21,7 @@
     }
   ],
   "rewrites": [
+    { "source": "/api/signals", "destination": "/api/signals.js" },
     { "source": "/api/incidents", "destination": "/api/incidents.js" },
     { "source": "/api/investigate", "destination": "/api/investigate.js" },
     { "source": "/api/detonate", "destination": "/api/detonate.js" },

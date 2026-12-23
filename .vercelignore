@@ -1,0 +1,8 @@
+.hq
+.git
+.env*
+node_modules
+CONTENT-*
+docs
+tools
+submit

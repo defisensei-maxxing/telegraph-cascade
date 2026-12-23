@@ -17,13 +17,13 @@
   <rect x="64" y="64" width="44" height="44" rx="10" fill="#22b8cf"/>
   <text x="86" y="92" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="18" font-weight="800" fill="#06101c">TC</text>
   <text x="124" y="84" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="13" font-weight="700" letter-spacing="1.6" fill="#22b8cf">AUSTRALIAN CYBER-IMPACT INTELLIGENCE · SYD1</text>
-  <text x="124" y="104" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="13" fill="#98abc4">Powered by Live Telegraph Miners, WASM Evaluators and MCP</text>
+  <text x="124" y="104" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="13" fill="#98abc4">Telegraph source checks and incident replay</text>
   <text x="64" y="182" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="48" font-weight="800" fill="#e7eef8">Telegraph Cascade</text>
-  <text x="64" y="226" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="20" fill="#b8c7dc">Trace 1st, 2nd and 3rd order operational and ASX market</text>
-  <text x="64" y="254" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="20" fill="#b8c7dc">consequences across Australia with verifiable provenance.</text>
+  <text x="64" y="226" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="20" fill="#b8c7dc">Follow a cyber incident from a public notice to</text>
+  <text x="64" y="254" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="20" fill="#b8c7dc">its impact on Australian suppliers and services.</text>
   <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="13" font-weight="700">
     <rect x="64" y="292" width="142" height="34" rx="8" fill="#22b8cf"/><text x="135" y="314" text-anchor="middle" fill="#06101c">Live + Detonate</text>
-    <rect x="218" y="292" width="166" height="34" rx="8" fill="#142038" stroke="#223250"/><text x="301" y="314" text-anchor="middle" fill="#e7eef8">Zero-Lookahead Replay</text>
+    <rect x="218" y="292" width="166" height="34" rx="8" fill="#142038" stroke="#223250"/><text x="301" y="314" text-anchor="middle" fill="#e7eef8">Incident replay</text>
     <rect x="396" y="292" width="152" height="34" rx="8" fill="#142038" stroke="#223250"/><text x="472" y="314" text-anchor="middle" fill="#e7eef8">SOCI Act + /api/mcp</text>
   </g>
   <g transform="translate(790, 35) scale(0.55)">

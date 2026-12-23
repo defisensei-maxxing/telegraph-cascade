@@ -1,118 +1,94 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/banner-dark.svg">
-  <img src="docs/banner-light.svg" alt="Telegraph Cascade Australian cyber-impact intelligence banner" width="1280" height="400">
+  <img src="docs/banner-light.svg" alt="Telegraph Cascade" width="1280">
 </picture>
 
 # Telegraph Cascade
 
-**Trace how Australian cyber incidents propagate across supply chains, critical infrastructure and ASX markets before downstream disruption hits your operations.**
+[Open the map](https://telegraph-cascade.vercel.app/) · [Try it](#try-it) · [Evidence](#evidence) · [API](#api) · [Security](SECURITY.md)
 
-![Region syd1](https://img.shields.io/badge/Vercel_Region-syd1_(Sydney)-0b7285)
-![Telegraph Powered](https://img.shields.io/badge/Intelligence-Telegraph_Miners_%2B_MCP-0f766e)
-![CSP Strict](https://img.shields.io/badge/CSP-script--src_'self'-1e293b)
-![License](https://img.shields.io/badge/License-Source_Available_No_Derivatives-334155)
+![Sydney](https://img.shields.io/badge/Sydney-syd1-087d76) ![Node](https://img.shields.io/badge/Node-24-142038) ![MCP](https://img.shields.io/badge/MCP-JSON--RPC-087d76)
 
-[Live App](https://telegraph-cascade.vercel.app) · [Command Desk](#what-you-get) · [Architecture](#how-it-works) · [Try in 60 Seconds](#try-it-in-60-seconds) · [Real vs Simulated Scope](#real-versus-simulated-scope) · [MCP and API](#agent-and-enterprise-api) · [Security](#security-and-release-gate) · [Roadmap](#roadmap)
+See how an Australian cyber incident affects your suppliers and services. Start with the report from the organisation, follow **three orders of consequences** and test how a longer interruption could affect your operations.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/cascade-live-dark.png">
-  <img src="docs/cascade-live-light.png" alt="Telegraph Cascade live interactive Australia incident map" width="1280">
+  <img src="docs/cascade-live-light.png" alt="The Australian impact map with the Woolworths incident brief" width="1280">
 </picture>
 
-Telegraph Cascade turns isolated Australian cyber-incident alerts into continuously verified multi-order operational and economic intelligence. Operators select any active Australian incident or infrastructure hub on the map to inspect first, second and third-order consequences, stress-test best and worst-case scenarios without altering confirmed facts, verify live specialist Miner evidence from Sydney (`syd1`), audit historical forecast Brier scores and filter exposure across their Australian states and SOCI Act 2018 sectors.
+## Try it
 
-## What You Get
-
-| Capability | What the Operator or Agent Gets |
+| Action | Result |
 |---|---|
-| **Interactive Australia Command Map** | Clickable mainland and Tasmania map across 10 hubs (`SYD`, `MEL`, `BNE`, `SUN`, `GVB`, `CBR`, `PER`, `ADL`, `HBA`, `DRW`) with 1st, 2nd and 3rd order consequence arcs. |
-| **Multi-Order Consequence Graph** | Traces retail EDI outages to QLD/VIC growers, NHVR refrigerated linehaul detention, companion chilled basket drag and displaced spend. |
-| **Scenario Stress-Testing** | Toggle `Best Case`, `Baseline` and `Worst Case` projections while keeping `CONFIRMED_FACT` observations locked. |
-| **Follow the Money (Live ASX)** | Live ASX quotes (`WOW.AX`, `COL.AX`, `NAB.AX`, `CBA.AX`, `WES.AX`, `TLS.AX`, `NXT.AX`, `QUB.AX`) alongside Optus, Medibank and DP World Australia benchmarks. |
-| **Detonate and Zero-Lookahead Replay** | Simulate `24h`, `7d` and `30d` outages on AWS Sydney (`ap-southeast-2`) or Port of Melbourne (`AUMEL`) and scrub historical checkpoints with post-cutoff data locked out. |
-| **My Footprint (SOCI Act 2018)** | Filter direct and indirect exposure across Australian states, 8 SOCI Act sectors and shared cloud, EDI and payment dependencies. |
-| **Brier Calibration and Provenance** | Separate Finding Reliability from Future Event Probability, inspect paid Telegraph MCP `receipt_hash` proofs and score resolved forecasts via `BS = mean((p - o)^2)`. |
-| **Agent Parity (`/api/mcp`)** | JSON-RPC 2.0 Model Context Protocol server, REST endpoints and `HMAC-SHA256` signed Material-Delta webhooks. |
+| Select Woolworths Group, then Suppliers & logistics | Read the supplier response and open the dated source. |
+| Change Baseline to Worst case | Compare gross online sales at the selected horizon. Click the number for inputs. |
+| Open Signal stream and Check on Telegraph | Compare a new extraction with the publisher. Expand the follow-up to see the next question. |
+| Select Australia Post | See why a data breach can leave deliveries running. |
+| Open Replay | Move through notices in publication order. |
 
-## How It Works
+## Evidence
+
+| Surface | Interpretation |
+|---|---|
+| Live | Six case files assembled from public statements and dated reporting. Monitoring priority is an editorial judgement. State capitals represent regions. Curves group consequences by order. |
+| Signal stream | Daily scheduled checks of the six files plus the regional supply bulletin. Discovery reads Woolworths service updates. Direct Telegraph requests carry runtime provider identities and registration state. |
+| Source text matched | A separate read of the cited publisher matches the miner's URL, title and relevant text. This validates extraction of a statement, not the underlying assertion. Title-only results stay open. |
+| Receipts | Seven recorded MCP calls. A receipt documents a request. Invoice and inventory requests used example inputs. |
+| Scenarios | Simulations. The Woolworths illustration uses $3,575M pickup plus $5,138M delivery sales across 364 days in FY26 Australian Food. Gross channel exposure is not lost profit. Other cases show planning windows. |
+| Detonate | Hypothetical cost inputs and backlog multipliers. The three disruption templates stay separate from the evidence ledger. |
+| Forecast scores | Historical frequency backtest on regional supply notices. Score only resolved rows. A later complete matched bulletin can settle pending forecasts and start the next round. |
+| Money | ASX quotes show per-row feed status. A peer's daily movement is context, not evidence of transferred demand. |
+| Footprint | The browser retains the organisation name and sends selected regions, sectors and dependencies. A match guides follow-up. |
 
 ```mermaid
 flowchart LR
-  Signal["Incident or Dependency Change"] --> Desk["Cascade Investigation Engine (syd1)"]
-  Desk -->|Specialist Query| Miners["Live Telegraph Miners (AsuraProof / Part 2)"]
-  Miners -->|Scored by| Eval["Canonical MiniCheck-512 WASM Evaluators"]
-  Desk -->|Live Quote Read| ASX["ASX Market Feed"]
-  Eval --> Graph["Multi-Order Graph + Scenario + Brier Ledger"]
-  ASX --> Graph
-  Graph --> UI["Interactive AU Web Desk (Light / Dark)"]
-  Graph --> MCP["External Agents (/api/mcp + Signed Webhooks)"]
+  Publishers --> Monitor
+  Monitor -->|Question| Miners[Telegraph miners]
+  Miners --> Compare
+  Publishers -->|Separate read| Compare
+  Compare -->|Changed evidence| History[(Private Blob)]
+  History --> Map
+  History --> REST
+  History --> MCP
+  Compare -->|Signed changes| Receiver
 ```
 
-```mermaid
-sequenceDiagram
-  participant User as Operator or Enterprise Agent
-  participant Cascade as Telegraph Cascade (/api/investigate)
-  participant Miner as Sydney Specialist Miner (syd1)
-  participant Node as Telegraph Devnode (/api/epoch)
-  User->>Cascade: Select consequence branch or call MCP tool
-  Cascade->>Miner: Live Intent query (22s timeout)
-  Cascade->>Node: Read active settlement epoch
-  Miner-->>Cascade: Structured answer + primary source evidence
-  Cascade-->>User: Provenance + Material Delta + Autonomous Next-Hop Questions
-```
+## API
 
-## Try It in 60 Seconds
+Run `npm ci` with Node 24. Use `npm run dev` for the local desk at `http://127.0.0.1:4972`. `npm run build` refreshes the offline snapshot. Run `bash verify.sh` for the release checks with Chrome installed.
 
 ```bash
-# 1. Inspect active Australian incidents and Brier calibration metrics
-curl -sS https://telegraph-cascade.vercel.app/api/incidents | jq '{platform, brier: .calibration.metrics, count: (.incidents | length)}'
-
-# 2. Trigger a live Sydney Telegraph specialist Miner investigation with next-hop generation
-curl -sS -X POST https://telegraph-cascade.vercel.app/api/investigate \
-  -H "Content-Type: application/json" \
-  -d '{"incidentId":"au-woolworths-dc","intent":"API_HEALTH_CHECK_GENERAL","question":"Check live API health and latency of https://www.woolworths.com.au."}' | jq '.provenance, .autonomousFollowUpQuestions'
-
-# 3. Call Cascade over Model Context Protocol (JSON-RPC 2.0) as an autonomous agent
-curl -sS -X POST https://telegraph-cascade.vercel.app/api/mcp \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"cascade_detonate","arguments":{"targetId":"sim-port-mel","durationHours":168}}}' | jq .
+base=https://telegraph-cascade.vercel.app
+curl -fsS "$base/api/incidents?id=au-woolworths-dc&replay_step=1"
+curl -fsS "$base/api/investigate" -H 'Content-Type: application/json' \
+  -d '{"incidentId":"au-woolworths-dc","follow":true}'
+curl -fsS "$base/api/mcp" -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"cascade_signals","arguments":{}}}'
 ```
 
-## Real Versus Simulated Scope
+| Endpoint | Inputs |
+|---|---|
+| `GET /api/incidents` | Optional `id`, `scenario` or `replay_step` with an ID. Replay returns only the requested prefix. |
+| `POST /api/investigate` | `incidentId`, optional `sourceKey` for a case notice and `follow` for one follow-up. Default `CONTENT_EXTRACTION_GENERAL`. `STOCK_PRICE_ASX_EQUITY` accepts a case ticker. |
+| `GET /api/signals` | Recent checks, previous readings and calibration. Page with `offset` from `nextOffset`. |
+| `POST /api/footprint` | `states`, `sociSectors` and `dependencies` arrays using the catalog in `/api/incidents`. |
+| `POST /api/detonate` | `targetId`, `durationHours` (24, 168 or 720) and optional `customOrg`. |
+| `GET /api/market` | Watchlist, issuer context and saved quotes on feed failure. |
+| `GET /api/mcp` | Tool schemas. Send `initialize`, `tools/list` or `tools/call` over JSON-RPC POST. |
+| `POST /api/webhooks` | Signed demonstration payload for `incidentId`. |
 
-| Surface | Mode | Backing Source |
-|---|---|---|
-| `/api/investigate` | **Live** | Executes real HTTP calls in Sydney (`syd1`) against active registered Telegraph Miners (`#6481`, `#6851`, `#6913`, `#6936`..`#6975`) and reads the live node epoch. |
-| `cascade-mcp-receipts.json` | **Live Settled** | Paid Telegraph MCP escrow calls (`telegraph_ask_miner`) carrying on-node cryptographic `receipt_hash` values. |
-| `/api/market` | **Live** | Queries ASX Markit company header feeds for 8 Australian equities with baked snapshot fallback. |
-| `/api/detonate` | **Simulation (`demo · simulation`)** | Deterministic 24h, 7d and 30d infrastructure propagation engine isolated from Live state and Brier scoring. |
+### Monitoring
 
-## Agent and Enterprise API
+Vercel schedules `/api/signals?run=1` in the 05:00 UTC hour. Link a private Blob store and set `CRON_SECRET` in the host. To receive changes, configure `CASCADE_WEBHOOK_URL` and `CASCADE_WEBHOOK_SECRET` on the server. Check `X-Cascade-Signature-256` against `sha256=` plus the HMAC-SHA256 hex digest of the raw POST body. Deduplicate by event version. The sample key is for the preview endpoint only.
 
-- `GET /api/incidents` (`?id=<slug>&scenario=best|baseline|worst&replay_step=0..3`)
-- `POST /api/investigate` (`{ incidentId, intent, question }`)
-- `POST /api/detonate` (`{ targetId, durationHours, customOrg }`)
-- `POST /api/footprint` (`{ orgName, states, sociSectors, dependencies }`)
-- `GET /api/market`
-- `POST /api/mcp` (`initialize`, `tools/list`, `tools/call`)
-- `POST /api/webhooks` (`HMAC-SHA256` signed `cascade.incident.material_delta` payloads)
+### Project layout
 
-## Security and Release Gate
+`public/` contains the desk, map layers and saved receipts. `api/_lib/` holds dated records, replay, history and models. `tools/` contains the atlas generator, snapshot builder and browser checks. See [data sources](DATA-SOURCES.md) for terms and methodology.
 
-Run the full release gate locally before any deployment:
+### Roadmap
 
-```bash
-bash verify.sh
-```
+Expand bulletin discovery to additional publishers and collect issuer-specific price histories around each disclosure.
 
-`verify.sh` checks JavaScript syntax across every module, runs the house voice gate (`0` violations), scans for secrets or `.hq/` leaks, validates all 7 serverless endpoints including zero-lookahead replay and Brier math and runs headless browser checks across mobile and desktop viewports in light and dark themes under strict `script-src 'self'` CSP. See [SECURITY.md](SECURITY.md) for the full threat model.
+### Licence
 
-## Roadmap
-
-1. Expand automated Australian CERT / ACSC advisory ingestion into hourly scheduled Signal Stream triggers.
-2. Add multi-miner LIS consensus diffing across competing top-3 ranked providers per Intent.
-3. Add persistent tenant webhook delivery queues with exponential retry backoff.
-
-## License
-
-Source-available, no-derivatives. See [LICENSE](LICENSE).
+[Source-Available No-Derivatives](LICENSE) · `LicenseRef-zkasuran-SAND-1.0`. Third-party components retain their terms.

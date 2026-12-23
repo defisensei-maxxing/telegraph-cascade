@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { HISTORICAL_BENCHMARKS, INCIDENTS } from "./_lib/cascade-data.js";
+import { bounded } from "./_lib/io.js";
 
 const TICKERS = [
   ["WOW", "Woolworths Group Ltd", "Food and Grocery Retail"],
@@ -10,7 +11,7 @@ const TICKERS = [
   ["WES", "Wesfarmers Ltd (Bunnings / Kmart)", "Hardware, Trade and Retail"],
   ["TLS", "Telstra Group Ltd", "Telecommunications and Sovereign Fibre"],
   ["NXT", "NEXTDC Ltd", "Sovereign Data Centres (AU)"],
-  ["QUB", "Qube Holdings Ltd", "Ports, Intermodal and Bulk Logistics"]
+  ["QUB", "Qube Holdings Ltd", "Ports, Intermodal and Bulk Logistics"],
 ];
 
 function readBakedQuotes() {
@@ -35,10 +36,14 @@ export default async function handler(req, res) {
       TICKERS.map(async ([sym, name, sector]) => {
         try {
           const u = `https://asx.api.markitdigital.com/asx-research/1.0/companies/${sym}/header`;
-          const r = await fetch(u, { headers: { "user-agent": "Mozilla/5.0", accept: "application/json" }, signal: ctl.signal });
+          const r = await fetch(u, {
+            headers: { "user-agent": "Mozilla/5.0", accept: "application/json" },
+            signal: ctl.signal,
+          });
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
-          const d = (await r.json())?.data || {};
-          if (!d.priceLast) throw new Error("empty quote");
+          const d = JSON.parse(await bounded(r.body))?.data || {};
+          if (d.symbol !== sym || !Number.isFinite(d.priceLast) || d.priceLast <= 0)
+            throw new Error("empty quote");
           return {
             ticker: `${sym}.AX`,
             code: sym,
@@ -50,7 +55,7 @@ export default async function handler(req, res) {
             volume: Number(d.volume || 0),
             marketCapAud: Number(d.marketCap || 0),
             source: "live-asx-markit",
-            fetchedAt: new Date().toISOString()
+            fetchedAt: new Date().toISOString(),
           };
         } catch {
           const b = bakedMap[sym] || {};
@@ -65,21 +70,28 @@ export default async function handler(req, res) {
             volume: b.volume || 0,
             marketCapAud: b.market_cap_aud || 0,
             source: "baked-snapshot",
-            fetchedAt: b.fetched_at || null
+            fetchedAt: b.fetched_at || null,
           };
         }
-      })
+      }),
     );
 
     res.statusCode = 200;
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.setHeader("cache-control", "s-maxage=60, max-age=0, must-revalidate");
-    res.end(JSON.stringify({
-      ok: true,
-      quotes: live,
-      incidentFlows: INCIDENTS.map((i) => ({ id: i.id, title: i.title, organisation: i.organisation, money: i.money })),
-      historicalBenchmarks: HISTORICAL_BENCHMARKS
-    }));
+    res.end(
+      JSON.stringify({
+        ok: true,
+        quotes: live,
+        incidentFlows: INCIDENTS.map((i) => ({
+          id: i.id,
+          title: i.title,
+          organisation: i.organisation,
+          money: i.money,
+        })),
+        historicalBenchmarks: HISTORICAL_BENCHMARKS,
+      }),
+    );
   } finally {
     clearTimeout(timer);
   }
