@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-label="Telegraph Cascade Light Banner">
+  <defs>
+    <linearGradient id="bgL" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f4f7fb"/>
+      <stop offset="100%" stop-color="#e3eef6"/>
+    </linearGradient>
+    <linearGradient id="arcL" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0b7285"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="400" fill="url(#bgL)"/>
+  <g opacity="0.22" stroke="#8fa4bf" stroke-width="1">
+    <line x1="0" y1="80" x2="1280" y2="80"/><line x1="0" y1="160" x2="1280" y2="160"/><line x1="0" y1="240" x2="1280" y2="240"/><line x1="0" y1="320" x2="1280" y2="320"/>
+    <line x1="256" y1="0" x2="256" y2="400"/><line x1="512" y1="0" x2="512" y2="400"/><line x1="768" y1="0" x2="768" y2="400"/><line x1="1024" y1="0" x2="1024" y2="400"/>
+  </g>
+  <!-- Left 60% safe text zone -->
+  <rect x="64" y="64" width="44" height="44" rx="10" fill="#0b7285"/>
+  <text x="86" y="92" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="18" font-weight="800" fill="#ffffff">TC</text>
+  <text x="124" y="84" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="13" font-weight="700" letter-spacing="1.6" fill="#0b7285">AUSTRALIAN CYBER-IMPACT INTELLIGENCE · SYD1</text>
+  <text x="124" y="104" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="13" fill="#46556c">Powered by Live Telegraph Miners, WASM Evaluators and MCP</text>
+  <text x="64" y="182" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="48" font-weight="800" fill="#0b1324">Telegraph Cascade</text>
+  <text x="64" y="226" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="20" fill="#334155">Trace 1st, 2nd and 3rd order operational and ASX market</text>
+  <text x="64" y="254" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="20" fill="#334155">consequences across Australia with verifiable provenance.</text>
+  <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="13" font-weight="700">
+    <rect x="64" y="292" width="142" height="34" rx="8" fill="#0b7285"/><text x="135" y="314" text-anchor="middle" fill="#ffffff">Live + Detonate</text>
+    <rect x="218" y="292" width="166" height="34" rx="8" fill="#ffffff" stroke="#cbd5e4"/><text x="301" y="314" text-anchor="middle" fill="#0b1324">Zero-Lookahead Replay</text>
+    <rect x="396" y="292" width="152" height="34" rx="8" fill="#ffffff" stroke="#cbd5e4"/><text x="472" y="314" text-anchor="middle" fill="#0b1324">SOCI Act + /api/mcp</text>
+  </g>
+  <!-- Right 40% Australia Map Graphic -->
+  <g transform="translate(790, 35) scale(0.55)">
+    <path d="M 192 318 L 238 258 L 315 210 L 385 178 L 452 126 L 528 118 L 575 154 L 618 192 L 652 162 L 682 108 L 716 146 L 758 228 L 806 312 L 834 385 L 824 456 L 796 518 L 764 568 L 712 594 L 656 574 L 606 534 L 548 504 L 468 486 L 382 496 L 298 526 L 212 528 L 184 476 L 174 396 Z" fill="#ffffff" stroke="#8fa4bf" stroke-width="5"/>
+    <path d="M 698 634 L 748 636 L 742 684 L 706 680 Z" fill="#ffffff" stroke="#8fa4bf" stroke-width="5"/>
+    <path d="M 706 580 Q 730 480 792 505" stroke="#b91c1c" stroke-width="7" fill="none"/>
+    <path d="M 706 580 Q 775 450 822 382" stroke="#b45309" stroke-width="5.5" stroke-dasharray="14 8" fill="none"/>
+    <path d="M 792 505 Q 480 410 205 492" stroke="url(#arcL)" stroke-width="5" stroke-dasharray="8 8" fill="none"/>
+    <circle cx="706" cy="580" r="16" fill="#b91c1c" stroke="#0b1324" stroke-width="4"/>
+    <circle cx="792" cy="505" r="13" fill="#0b7285" stroke="#ffffff" stroke-width="4"/>
+    <circle cx="822" cy="382" r="12" fill="#b45309" stroke="#ffffff" stroke-width="4"/>
+    <circle cx="205" cy="492" r="11" fill="#0b7285" stroke="#ffffff" stroke-width="4"/>
+  </g>
+</svg>

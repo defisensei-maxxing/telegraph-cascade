@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/banner-dark.svg">
+  <img src="docs/banner-light.svg" alt="Telegraph Cascade Australian cyber-impact intelligence banner" width="1280" height="400">
+</picture>
+
 # Telegraph Cascade
 
 **Trace how Australian cyber incidents propagate across supply chains, critical infrastructure and ASX markets before downstream disruption hits your operations.**
@@ -7,7 +12,12 @@
 ![CSP Strict](https://img.shields.io/badge/CSP-script--src_'self'-1e293b)
 ![License](https://img.shields.io/badge/License-Source_Available_No_Derivatives-334155)
 
-[Command Desk](#what-you-get) · [Architecture](#how-it-works) · [Try in 60 Seconds](#try-it-in-60-seconds) · [Real vs Simulated Scope](#real-versus-simulated-scope) · [MCP and API](#agent-and-enterprise-api) · [Security](#security-and-release-gate) · [Roadmap](#roadmap)
+[Live App](https://telegraph-cascade.vercel.app) · [Command Desk](#what-you-get) · [Architecture](#how-it-works) · [Try in 60 Seconds](#try-it-in-60-seconds) · [Real vs Simulated Scope](#real-versus-simulated-scope) · [MCP and API](#agent-and-enterprise-api) · [Security](#security-and-release-gate) · [Roadmap](#roadmap)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/cascade-live-dark.png">
+  <img src="docs/cascade-live-light.png" alt="Telegraph Cascade live interactive Australia incident map" width="1280">
+</picture>
 
 Telegraph Cascade turns isolated Australian cyber-incident alerts into continuously verified multi-order operational and economic intelligence. Operators select any active Australian incident or infrastructure hub on the map to inspect first, second and third-order consequences, stress-test best and worst-case scenarios without altering confirmed facts, verify live specialist Miner evidence from Sydney (`syd1`), audit historical forecast Brier scores and filter exposure across their Australian states and SOCI Act 2018 sectors.
 
