@@ -8,6 +8,7 @@ import investigateHandler from "../api/investigate.js";
 import detonateHandler from "../api/detonate.js";
 import footprintHandler from "../api/footprint.js";
 import marketHandler from "../api/market.js";
+import liveFeedHandler from "../api/live-feed.js";
 import mcpHandler from "../api/mcp.js";
 import webhooksHandler from "../api/webhooks.js";
 import { computeBrierMetrics } from "../api/_lib/cascade-data.js";
@@ -107,8 +108,9 @@ async function main() {
     url: "/api/mcp",
     body: { jsonrpc: "2.0", id: 2, method: "tools/list" },
   });
-  assert.equal(mcpList.json.result.tools.length, 7);
+  assert.equal(mcpList.json.result.tools.length, 8);
   assert.ok(mcpList.json.result.tools.some((t) => t.name === "cascade_signals"));
+  assert.ok(mcpList.json.result.tools.some((t) => t.name === "cascade_live_pulse"));
   const mcpCall = await callHandler(mcpHandler, {
     method: "POST",
     url: "/api/mcp",
@@ -151,6 +153,30 @@ async function main() {
   const mkt = await callHandler(marketHandler, { url: "/api/market" });
   assert.equal(mkt.statusCode, 200);
   assert.equal(mkt.json.quotes.length, 8);
+
+  // 7b. /api/live-feed edge-cached autonomous telemetry + MCP cascade_live_pulse
+  const liveFeed = await callHandler(liveFeedHandler, { url: "/api/live-feed" });
+  assert.equal(liveFeed.statusCode, 200);
+  assert.equal(liveFeed.json.ok, true);
+  assert.match(liveFeed.headers["cache-control"] || "", /s-maxage=300/);
+  assert.ok(liveFeed.json.kev.items.length >= 4);
+  assert.equal(liveFeed.json.markets.quotes.length, 5);
+  assert.equal(liveFeed.json.telegraph.miners.length, 4);
+
+  const mcpPulse = await callHandler(mcpHandler, {
+    method: "POST",
+    url: "/api/mcp",
+    body: {
+      jsonrpc: "2.0",
+      id: 5,
+      method: "tools/call",
+      params: { name: "cascade_live_pulse", arguments: {} },
+    },
+  });
+  const parsedPulse = JSON.parse(mcpPulse.json.result.content[0].text);
+  assert.equal(parsedPulse.ok, true);
+  assert.equal(parsedPulse.markets.quotes.length, 5);
+  assert.ok(parsedPulse.kev.items.length >= 4);
 
   // 8. Direct provider execution and a separate publisher comparison.
   const inv = await callHandler(investigateHandler, {

@@ -22,6 +22,7 @@
   ],
   "rewrites": [
     { "source": "/api/signals", "destination": "/api/signals.js" },
+    { "source": "/api/live-feed", "destination": "/api/live-feed.js" },
     { "source": "/api/incidents", "destination": "/api/incidents.js" },
     { "source": "/api/investigate", "destination": "/api/investigate.js" },
     { "source": "/api/detonate", "destination": "/api/detonate.js" },

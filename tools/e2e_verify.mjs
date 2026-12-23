@@ -14,6 +14,7 @@ import marketHandler from "../api/market.js";
 import mcpHandler from "../api/mcp.js";
 import webhooksHandler from "../api/webhooks.js";
 import signalsHandler from "../api/signals.js";
+import liveFeedHandler from "../api/live-feed.js";
 
 const PUBLIC_DIR = path.join(process.cwd(), "public");
 const CSP =
@@ -21,6 +22,7 @@ const CSP =
 
 const API_MAP = {
   "/api/signals": signalsHandler,
+  "/api/live-feed": liveFeedHandler,
   "/api/incidents": incidentsHandler,
   "/api/investigate": investigateHandler,
   "/api/detonate": detonateHandler,
@@ -177,6 +179,10 @@ async function main() {
           assert.match(await page.locator(".summary").innerText(), /continued/);
           await page.getByRole("button", { name: "Evidence" }).click();
           assert.equal(await page.locator(".inspector .sources a").count(), 3);
+          await page.getByRole("button", { name: "Overview" }).click();
+          await page.locator("#pulse-bar").click();
+          assert.match(await page.locator("dialog").innerText(), /Autonomous Signal Pulse/);
+          await page.keyboard.press("Escape");
           await page.goto(`${base}/replay`, { waitUntil: "domcontentloaded" });
           assert.doesNotMatch(await page.locator("main").innerText(), /1,500|restart|increasing/);
           await page.getByRole("button", { name: "Next", exact: true }).click();

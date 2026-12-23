@@ -1,6 +1,7 @@
 // Model Context Protocol (MCP) JSON-RPC 2.0 HTTP endpoint for external autonomous agents.
 import { simulateDetonation, evaluateFootprint, replay, SHARED_INFRASTRUCTURE } from "./_lib/cascade-data.js";
 import { feed } from "./_lib/signals.js";
+import { collectLiveFeed } from "./live-feed.js";
 import { current } from "./_lib/current.js";
 import { input } from "./_lib/io.js";
 import { runCascadeInvestigation, MINER_ROUTES } from "./investigate.js";
@@ -9,6 +10,12 @@ const TOOLS = [
   {
     name: "cascade_signals",
     description: "Read dated monitoring events, change history and updated regional scores.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "cascade_live_pulse",
+    description:
+      "Fetch live CISA KEV advisories, core ASX ticker quotes and Telegraph epoch and specialist miner status.",
     inputSchema: { type: "object", properties: {} },
   },
   {
@@ -176,6 +183,12 @@ export default async function handler(req, res) {
         payload = await feed();
       } catch {
         payload = { ok: false, error: "Monitor unavailable" };
+      }
+    } else if (name === "cascade_live_pulse") {
+      try {
+        payload = await collectLiveFeed();
+      } catch {
+        payload = { ok: false, error: "Live pulse unavailable" };
       }
     } else if (name === "cascade_list_incidents") {
       const st = args.state ? String(args.state).toUpperCase() : null;

@@ -5,7 +5,7 @@
 
 # Telegraph Cascade
 
-[Open the map](https://telegraph-cascade.vercel.app/) · [Try it](#try-it) · [Evidence](#evidence) · [API](#api) · [Security](SECURITY.md)
+[Open the map](https://telegraph-cascade.vercel.app/) · [Watch the walkthrough](docs/cascade-demo.mp4) · [Try it](#try-it) · [Evidence](#evidence) · [API](#api) · [Security](SECURITY.md)
 
 ![Sydney](https://img.shields.io/badge/Sydney-syd1-087d76) ![Node](https://img.shields.io/badge/Node-24-142038) ![MCP](https://img.shields.io/badge/MCP-JSON--RPC-087d76)
 
@@ -16,11 +16,18 @@ See how an Australian cyber incident affects your suppliers and services. Start 
   <img src="docs/cascade-live-light.png" alt="The Australian impact map with the Woolworths incident brief" width="1280">
 </picture>
 
+## Walkthrough
+
+[Watch the 80-second live walkthrough (1080p MP4)](docs/cascade-demo.mp4) covering the Australian incident map, Autonomous Signal Pulse, dual-miner Telegraph checks, Detonate 24h/7d/30d propagation, Follow the Money ASX quotes, SOCI Act 2018 My Footprint and Brier calibration with recorded MCP receipts.
+
+[![Telegraph Cascade live walkthrough poster](docs/cascade-demo-poster.png)](docs/cascade-demo.mp4)
+
 ## Try it
 
 | Action | Result |
 |---|---|
 | Select Woolworths Group, then Suppliers & logistics | Read the supplier response and open the dated source. |
+| Open Autonomous Signal Pulse in Overview | Inspect live CISA KEV advisories, core ASX quotes and Telegraph epoch and miner status. |
 | Change Baseline to Worst case | Compare gross online sales at the selected horizon. Click the number for inputs. |
 | Open Signal stream and Check on Telegraph | Compare a new extraction with the publisher. Expand the follow-up to see the next question. |
 | Select Australia Post | See why a data breach can leave deliveries running. |
@@ -71,6 +78,7 @@ curl -fsS "$base/api/mcp" -H 'Content-Type: application/json' \
 | `GET /api/incidents` | Optional `id`, `scenario` or `replay_step` with an ID. Replay returns only the requested prefix. |
 | `POST /api/investigate` | `incidentId`, optional `sourceKey` for a case notice and `follow` for one follow-up. Default `CONTENT_EXTRACTION_GENERAL`. `STOCK_PRICE_ASX_EQUITY` accepts a case ticker. |
 | `GET /api/signals` | Recent checks, previous readings and calibration. Page with `offset` from `nextOffset`. |
+| `GET /api/live-feed` | Edge-cached (`s-maxage=300`) live CISA KEV advisories, core ASX quotes and Telegraph epoch and specialist miner status. Also exposed via MCP tool `cascade_live_pulse`. |
 | `POST /api/footprint` | `states`, `sociSectors` and `dependencies` arrays using the catalog in `/api/incidents`. |
 | `POST /api/detonate` | `targetId`, `durationHours` (24, 168 or 720) and optional `customOrg`. |
 | `GET /api/market` | Watchlist, issuer context and saved quotes on feed failure. |

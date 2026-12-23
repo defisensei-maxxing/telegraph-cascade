@@ -31,6 +31,7 @@ const menu = [
     "Workspace",
     [
       ["Incident map", "/live", "map"],
+      ["Signal pulse", "/live#pulse", "radio"],
       ["Signal stream", "/live#stream", "signal"],
       ["Detonate", "/detonate", "bolt"],
       ["Replay", "/replay", "replay"],
@@ -69,7 +70,10 @@ let inc,
   tab = "Overview",
   filter = "All",
   historyLog = [],
-  streamError = false;
+  streamError = false,
+  livePulse = null,
+  pulseLoading = false,
+  pulseError = false;
 let currentCheck,
   query = "",
   previousVisit = getStorage("cascade-visit", ""),
@@ -284,6 +288,196 @@ function shared() {
     ),
     link("/footprint", "Check my footprint", icon("arrow")),
   );
+}
+function formatPulseTime(iso) {
+  if (!iso) return "";
+  try {
+    return new Date(iso).toLocaleTimeString("en-AU", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+function pulseBar() {
+  const status = pulseLoading
+    ? ["Syncing", ""]
+    : livePulse?.status === "live"
+      ? ["Live", "teal"]
+      : livePulse?.status === "degraded"
+        ? ["Partial", "amber"]
+        : pulseError
+          ? ["Offline", "amber"]
+          : ["Connecting", ""];
+  const wow = livePulse?.markets?.quotes?.find((q) => q.code === "WOW");
+  const meta = livePulse
+    ? div(
+        "pulse-bar-meta",
+        span("mono", `KEV ${livePulse.summary.kevTotalCount.toLocaleString("en-AU")}`),
+        wow?.priceAud != null
+          ? span("mono", `WOW $${wow.priceAud.toFixed(2)}`)
+          : span("mono", `ASX ${livePulse.summary.asxLiveQuotes}/5`),
+        span(
+          "mono",
+          livePulse.summary.telegraphEpoch
+            ? `Epoch ${livePulse.summary.telegraphEpoch}`
+            : `Miners ${livePulse.summary.activeMiners}/4`,
+        ),
+        span("mono pulse-time", formatPulseTime(livePulse.fetchedAt)),
+      )
+    : div(
+        "pulse-bar-meta",
+        span(
+          "muted",
+          pulseError
+            ? "Live telemetry unavailable. Open to retry."
+            : "Syncing CISA KEV, ASX quotes and Telegraph telemetry…",
+        ),
+      );
+  const card = btn(
+    "pulse-bar",
+    "Open Autonomous Signal Pulse",
+    openPulse,
+    div(
+      "pulse-bar-top",
+      span("pulse-title", span(livePulse?.status === "live" ? "dot pulse-dot" : "dot"), "Autonomous Signal Pulse"),
+      badge(status[0], status[1]),
+    ),
+    meta,
+  );
+  card.id = "pulse-bar";
+  return card;
+}
+function syncPulseBar() {
+  const existing = $("#pulse-bar");
+  if (existing) existing.replaceWith(pulseBar());
+}
+function openPulse() {
+  const refreshBtn = btn(
+    "btn outline",
+    pulseLoading ? "Refreshing telemetry" : "Refresh",
+    () => loadPulse(true),
+    icon("refresh", 15),
+    pulseLoading ? "Refreshing…" : "Refresh",
+  );
+  refreshBtn.disabled = pulseLoading;
+  const kids = [
+    div(
+      "row",
+      span(
+        "pulse-title",
+        badge(
+          livePulse?.status === "live"
+            ? `Live · ${livePulse.summary.liveChannels}/${livePulse.summary.totalChannels} feeds`
+            : livePulse?.status === "degraded"
+              ? `Partial · ${livePulse.summary.liveChannels}/${livePulse.summary.totalChannels} feeds`
+              : pulseError
+                ? "Unavailable"
+                : "Syncing",
+          livePulse?.status === "live" ? "teal" : "amber",
+        ),
+        livePulse?.fetchedAt ? el("small", "mono", formatPulseTime(livePulse.fetchedAt)) : null,
+      ),
+      refreshBtn,
+    ),
+    el(
+      "p",
+      "muted",
+      "Live telemetry from CISA KEV, ASX Markit quotes and the Telegraph devnode. Edge-cached for 5 minutes and exposed via MCP tool cascade_live_pulse.",
+    ),
+  ];
+
+  if (pulseError && !livePulse) {
+    kids.push(el("p", "notice", "Telemetry feed did not respond. Select Refresh to try again."));
+  } else if (!livePulse) {
+    kids.push(el("p", "notice", "Pulling CISA KEV, ASX tickers and Telegraph miner health…"));
+  } else {
+    const t = livePulse.telegraph;
+    kids.push(
+      el("h3", "", "Telegraph protocol & miners"),
+      div(
+        "pulse-grid",
+        div("item", el("small", "", "Current epoch"), span("big mono", t.epoch != null ? `#${t.epoch}` : "N/A")),
+        div("item", el("small", "", "Active miners"), span("big mono", `${t.activeMiners}/${t.totalMiners}`)),
+        div("item", el("small", "", "Next epoch"), span("mono", t.timeUntilNextEpoch || "Unavailable")),
+      ),
+      ...t.miners.map((m) =>
+        div(
+          "item",
+          div(
+            "row",
+            el("strong", "", `${m.slug} (#${m.registrationId})`),
+            badge(m.status, m.status === "active" ? "teal" : "amber"),
+          ),
+          div("row", el("small", "", m.role), el("small", "mono", `${m.latencyMs} ms`)),
+        ),
+      ),
+      el("h3", "", "Core ASX cascade tickers"),
+      ...livePulse.markets.quotes.map((q) =>
+        div(
+          "item",
+          div(
+            "row",
+            el("strong", "", `${q.ticker} · ${q.name}`),
+            span(
+              "mono",
+              q.priceAud != null ? `$${q.priceAud.toFixed(2)} AUD` : "N/A",
+            ),
+          ),
+          div(
+            "row",
+            el("small", "", q.sector),
+            span(
+              "pulse-title",
+              span(
+                q.changePct >= 0 ? "mono teal" : "mono High",
+                `${q.changePct >= 0 ? "+" : ""}${Number(q.changePct).toFixed(2)}%`,
+              ),
+              badge(q.source === "live-asx-markit" ? "ASX" : "Snapshot", q.source === "live-asx-markit" ? "teal" : "amber"),
+            ),
+          ),
+        ),
+      ),
+      el("h3", "", `CISA KEV advisories · ${livePulse.kev.totalCount.toLocaleString("en-AU")} total`),
+      el(
+        "small",
+        "",
+        `Catalog ${livePulse.kev.catalogVersion || "latest"} · ${livePulse.kev.source === "live-cisa-kev" ? "Live CISA feed" : "Fallback snapshot"}`,
+      ),
+      ...livePulse.kev.items.map((v) =>
+        div(
+          "item",
+          div("row", link(v.url, v.cveId, icon("upRight", 14)), badge(v.sociRelevance, "teal")),
+          el("strong", "", `${v.vendor} ${v.product}`),
+          el("p", "", v.name),
+          el("small", "mono", `Added ${v.dateAdded} · Due ${v.dueDate}`),
+        ),
+      ),
+      link("/developers", "Run cascade_live_pulse in Agent console", icon("arrow")),
+    );
+  }
+  modal("Autonomous Signal Pulse", div("pulse-content", ...kids));
+}
+async function loadPulse(force = false) {
+  if (pulseLoading) return;
+  pulseLoading = true;
+  syncPulseBar();
+  if ($("dialog").open && $(".pulse-content")) openPulse();
+  try {
+    const url = force ? `/api/live-feed?refresh=${Date.now()}` : "/api/live-feed";
+    const data = await request(url, null, 12000);
+    if (!data?.kev || !data?.markets || !data?.telegraph) throw Error("Invalid live feed");
+    livePulse = data;
+    pulseError = false;
+  } catch {
+    pulseError = true;
+  } finally {
+    pulseLoading = false;
+    syncPulseBar();
+    if ($("dialog").open && $(".pulse-content")) openPulse();
+  }
 }
 function openStream() {
   const receipts = seed.mcpEvidence.mcp_investigations.filter((r) => r.incident_id === inc.id);
@@ -761,6 +955,7 @@ function inspector() {
         }),
       ),
       projection(),
+      pulseBar(),
     );
   } else if (tab === "Services") {
     body.append(
@@ -845,6 +1040,7 @@ function init() {
     });
     const anchor = () => {
       if (location.hash.startsWith("#stream")) openStream();
+      if (location.hash.startsWith("#pulse")) openPulse();
       if (location.hash.startsWith("#infra")) shared();
     };
     window.addEventListener("hashchange", anchor);
@@ -876,8 +1072,12 @@ function init() {
       .catch(() => toast("Replay is using the saved timeline."));
   } else {
     loadStream();
+    if (route === "/live") loadPulse();
     setInterval(() => {
-      if (!document.hidden) loadStream();
+      if (!document.hidden) {
+        loadStream();
+        if (route === "/live") loadPulse();
+      }
     }, 300000);
     window.addEventListener("pagehide", () => save("cascade-visit", new Date().toISOString()));
   }

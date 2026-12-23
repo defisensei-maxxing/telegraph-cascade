@@ -806,6 +806,76 @@ kbd {
 .outlook:hover .big {
   color: var(--accent);
 }
+.pulse-bar {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  padding: 12px 13px;
+  border-radius: 11px;
+  border: var(--hair);
+  background: var(--soft);
+  margin-top: 2px;
+}
+.pulse-bar:hover {
+  border-color: var(--border);
+  background: var(--tint);
+}
+.pulse-bar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.pulse-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 590;
+  color: var(--ink);
+}
+.pulse-bar-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.pulse-time {
+  margin-left: auto;
+}
+.pulse-content {
+  display: grid;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.pulse-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 10px;
+}
+.pulse-grid .big {
+  font-size: 20px;
+}
+.pulse-dot {
+  animation: pulse-beacon 2.4s ease-in-out infinite;
+}
+@keyframes pulse-beacon {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 14%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--green) 24%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse-dot {
+    animation: none;
+  }
+}
 .big {
   display: block;
   font-size: clamp(23px, 1.8vw, 32px);
