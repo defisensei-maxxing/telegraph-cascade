@@ -1,0 +1,10 @@
+{
+  "name": "telegraph-cascade",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Australian cyber-impact intelligence platform powered by Telegraph specialist Miners, WASM Evaluators and MCP",
+  "engines": {
+    "node": "24.x"
+  }
+}

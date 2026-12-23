@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Telegraph Cascade | Australian Cyber-Impact Intelligence</title>
+  <meta name="description" content="Trace how Australian cyber incidents propagate across supply chains, critical infrastructure and ASX markets with live Telegraph specialist Miners and WASM Evaluators.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script src="/theme-init.js"></script>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="header-inner">
+      <a href="/live" class="brand" data-route="/live">
+        <span class="brand-mark" aria-hidden="true">TC</span>
+        <span class="brand-copy">
+          <span class="brand-name">Telegraph Cascade</span>
+          <span class="brand-sub">AU Cyber-Impact Desk</span>
+        </span>
+      </a>
+
+      <button type="button" class="mobile-nav-btn" id="mobile-nav-btn" aria-expanded="false" aria-controls="primary-nav">
+        Menu
+      </button>
+
+      <nav class="primary-nav" id="primary-nav" aria-label="Primary categories">
+        <div class="nav-cat" data-cat="desk">
+          <button type="button" class="nav-trigger" aria-haspopup="true" aria-expanded="false">Command Desk</button>
+          <div class="nav-menu" role="menu">
+            <a role="menuitem" href="/live" data-route="/live" class="menu-link">
+              <span class="menu-title">Australia Incident Map</span>
+              <span class="menu-desc">Explore active incidents and 1st to 3rd order consequence arcs</span>
+            </a>
+            <a role="menuitem" href="/live#stream" data-route="/live" data-anchor="stream-panel" class="menu-link">
+              <span class="menu-title">Autonomous Signal Stream</span>
+              <span class="menu-desc">See what changed and run next-hop Telegraph Miner checks</span>
+            </a>
+            <a role="menuitem" href="/live#infra" data-route="/live" data-anchor="infra-panel" class="menu-link">
+              <span class="menu-title">Shared Dependencies</span>
+              <span class="menu-desc">Cloud, EDI, maritime and clearing concentration without false causation</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="nav-cat" data-cat="modes">
+          <button type="button" class="nav-trigger" aria-haspopup="true" aria-expanded="false">Modes</button>
+          <div class="nav-menu" role="menu">
+            <a role="menuitem" href="/live" data-route="/live" class="menu-link">
+              <span class="menu-title">Live Operations</span>
+              <span class="menu-desc">Confirmed facts, verified estimates and live scenario projections</span>
+            </a>
+            <a role="menuitem" href="/detonate" data-route="/detonate" class="menu-link">
+              <span class="menu-title">Detonate Simulator</span>
+              <span class="menu-desc">Model 24h, 7d and 30d outages on AWS Sydney or Port of Melbourne</span>
+            </a>
+            <a role="menuitem" href="/replay" data-route="/replay" class="menu-link">
+              <span class="menu-title">Point-in-Time Replay</span>
+              <span class="menu-desc">Scrub historical incident steps with strict zero-lookahead</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="nav-cat" data-cat="exposure">
+          <button type="button" class="nav-trigger" aria-haspopup="true" aria-expanded="false">Exposure</button>
+          <div class="nav-menu" role="menu">
+            <a role="menuitem" href="/money" data-route="/money" class="menu-link">
+              <span class="menu-title">Follow the Money</span>
+              <span class="menu-desc">Live ASX quotes, revenue exposure and demand displacement</span>
+            </a>
+            <a role="menuitem" href="/footprint" data-route="/footprint" class="menu-link">
+              <span class="menu-title">My Footprint and SOCI Act</span>
+              <span class="menu-desc">Filter direct and indirect exposure across your states and suppliers</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="nav-cat" data-cat="reports">
+          <button type="button" class="nav-trigger" aria-haspopup="true" aria-expanded="false">Reports</button>
+          <div class="nav-menu" role="menu">
+            <a role="menuitem" href="/calibration" data-route="/calibration" class="menu-link">
+              <span class="menu-title">Brier Calibration Ledger</span>
+              <span class="menu-desc">Resolved forecast accuracy and unresolved prediction audit log</span>
+            </a>
+            <a role="menuitem" href="/calibration#scope" data-route="/calibration" data-anchor="scope-panel" class="menu-link">
+              <span class="menu-title">Receipts and Scope</span>
+              <span class="menu-desc">Paid Telegraph MCP escrow receipts and real vs simulated table</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="nav-cat" data-cat="developers">
+          <button type="button" class="nav-trigger" aria-haspopup="true" aria-expanded="false">Developers</button>
+          <div class="nav-menu" role="menu">
+            <a role="menuitem" href="/developers" data-route="/developers" class="menu-link">
+              <span class="menu-title">MCP Server (/api/mcp)</span>
+              <span class="menu-desc">Connect enterprise AI agents over JSON-RPC 2.0 Model Context Protocol</span>
+            </a>
+            <a role="menuitem" href="/developers#webhooks" data-route="/developers" data-anchor="webhook-panel" class="menu-link">
+              <span class="menu-title">REST API and Webhooks</span>
+              <span class="menu-desc">Programmatic incident, detonation and HMAC-SHA256 delta webhooks</span>
+            </a>
+          </div>
+        </div>
+      </nav>
+
+      <div class="header-actions">
+        <span class="node-pill" id="node-status-pill" title="Telegraph Sydney Node Status">syd1 live</span>
+        <button type="button" class="theme-btn" id="theme-toggle" aria-pressed="false" aria-label="Toggle light and dark theme">
+          Theme
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-shell" id="main-shell">
+    <section class="hero-bar" aria-labelledby="hero-heading">
+      <div class="hero-copy">
+        <p class="eyebrow">Australian Cyber-Impact Intelligence · Powered by Telegraph</p>
+        <h1 id="hero-heading">Trace how Australian cyber incidents ripple across supply chains, infrastructure and markets.</h1>
+        <p class="hero-sub">Select any incident or hub to inspect 1st, 2nd and 3rd order consequences, stress-test scenarios, verify live Telegraph Miner provenance and check your Australian footprint.</p>
+      </div>
+      <div class="hero-cta-group">
+        <div class="mode-pills" role="tablist" aria-label="Operating modes">
+          <button type="button" class="mode-pill is-active" data-route="/live">Live</button>
+          <button type="button" class="mode-pill" data-route="/detonate">Detonate</button>
+          <button type="button" class="mode-pill" data-route="/replay">Replay</button>
+          <button type="button" class="mode-pill" data-route="/money">Money</button>
+          <button type="button" class="mode-pill" data-route="/footprint">My Footprint</button>
+        </div>
+        <div class="kpi-strip" id="hero-kpis" aria-label="Platform summary metrics"></div>
+      </div>
+    </section>
+
+    <div id="route-error-banner" class="error-banner" hidden role="alert"></div>
+    <div id="view-root" class="view-root"></div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>
+        <strong>Telegraph Cascade</strong> · Continuous operational and economic intelligence for Australian enterprises, government agencies and autonomous agents.
+      </div>
+      <div class="footer-links">
+        <a href="/api/incidents" target="_blank" rel="noopener">/api/incidents</a>
+        <a href="/api/mcp" target="_blank" rel="noopener">/api/mcp</a>
+        <a href="/api/market" target="_blank" rel="noopener">/api/market</a>
+        <a href="https://devnode.telegraphprotocol.com/api/epoch" target="_blank" rel="noopener">Telegraph Node</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/data/cascade-seed.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+{
+  "generated_at": "2026-12-23T04:21:47Z",
+  "node": "https://devnode.telegraphprotocol.com",
+  "epoch": 254,
+  "mcp_package": "@telegraphprotocol/telegraph-protocol-mcp@2.4.0",
+  "total_escrow_calls": 3,
+  "total_cost_usd": 0.03,
+  "asx_quotes": [
+    {
+      "ticker": "WOW.AX",
+      "code": "WOW",
+      "name": "WOOLWORTHS GROUP LIMITED",
+      "sector": "Food & Grocery Retail",
+      "price_aud": 36.72,
+      "change_aud": 0.6099999999999994,
+      "change_pct": 1.689,
+      "volume": 1521840,
+      "market_cap_aud": 44111946823,
+      "source_url": "https://asx.api.markitdigital.com/asx-research/1.0/companies/WOW/header",
+      "fetched_at": "2026-12-23T04:20:42Z"
+    },
+    {
+      "ticker": "COL.AX",
+      "code": "COL",
+      "name": "COLES GROUP LIMITED.",
+      "sector": "Food & Grocery Retail",
+      "price_aud": 24.205000000000002,
+      "change_aud": 0.6250000000000036,
+      "change_pct": 2.651,
+      "volume": 2752706,
+      "market_cap_aud": 31692752762,
+      "source_url": "https://asx.api.markitdigital.com/asx-research/1.0/companies/COL/header",
+      "fetched_at": "2026-12-23T04:20:43Z"
+    },
+    {
+      "ticker": "NAB.AX",
+      "code": "NAB",
+      "name": "NATIONAL AUSTRALIA BANK LIMITED",
+      "sector": "Banking & Payment Rails",
+      "price_aud": 35.72,
+      "change_aud": 0.3200000000000003,
+      "change_pct": 0.904,
+      "volume": 1705956,
+      "market_cap_aud": 111362978773,
+      "source_url": "https://asx.api.markitdigital.com/asx-research/1.0/companies/NAB/header",
+      "fetched_at": "2026-12-23T04:20:44Z"
+    },
+    {
+      "ticker": "CBA.AX",
+      "code": "CBA",
+      "name": "COMMONWEALTH BANK OF AUSTRALIA.",
+      "sector": "Banking & Payment Rails",
+      "price_aud": 161.17000000000002,
+      "change_aud": 2.430000000000007,
+      "change_pct": 1.531,
+      "volume": 855064,
+      "market_cap_aud": 265645414709,
+      "source_url": "https://asx.api.markitdigital.com/asx-research/1.0/companies/CBA/header",
+      "fetched_at": "2026-12-23T04:20:44Z"
+    },
+    {
+      "ticker": "WES.AX",
+      "code": "WES",
+      "name": "WESFARMERS LIMITED",
+      "sector": "Hardware, Trade & Industrial",
+      "price_aud": 75.55,
+      "change_aud": 1.289999999999992,
+      "change_pct": 1.737,
+      "volume": 563012,
+      "market_cap_aud": 84326352841,
+      "source_url": "https://asx.api.markitdigital.com/asx-research/1.0/companies/WES/header",
+      "fetched_at": "2026-12-23T04:20:45Z"
+    },
+    {
+      "ticker": "TLS.AX",
+      "code": "TLS",
+      "name": "TELSTRA GROUP LIMITED",
+      "sector": "Telecommunications & Sovereign Fibre",
+      "price_aud": 5.28,
+      "change_aud": 0.0600000000000005,
+      "change_pct": 1.149,
+      "volume": 10451383,
+      "market_cap_aud": 57551161859,
+      "source_url": "https://asx.api.markitdigital.com/asx-research/1.0/companies/TLS/header",
+      "fetched_at": "2026-12-23T04:20:46Z"
+    },
+    {
+      "ticker": "NXT.AX",
+      "code": "NXT",
+      "name": "NEXTDC LIMITED",
+      "sector": "Sovereign Data Centres (AU)",
+      "price_aud": 13.24,
+      "change_aud": -0.09999999999999964,
+      "change_pct": -0.75,
+      "volume": 1172326,
+      "market_cap_aud": 10146599124,
+      "source_url": "https://asx.api.markitdigital.com/asx-research/1.0/companies/NXT/header",
+      "fetched_at": "2026-12-23T04:20:47Z"
+    },
+    {
+      "ticker": "QUB.AX",
+      "code": "QUB",
+      "name": "Qube Holdings Ltd",
+      "sector": "Ports, Intermodal & Bulk Logistics",
+      "error": "HTTP Error 400: Bad Request"
+    }
+  ],
+  "mcp_investigations": [
+    {
+      "incident_id": "au-home-affairs",
+      "hop": 1,
+      "role": "Government Border Portal Availability",
+      "miner": "asuraproof-uptime-probe",
+      "intent": "SERVER_UPTIME_MONITOR_GENERAL",
+      "question": "Check live server availability, TLS reachability and latency of https://immi.homeaffairs.gov.au.",
+      "executed_at": "2026-12-23T04:21:11Z",
+      "elapsed_sec": 4.1,
+      "cost_usd": 0.01,
+      "receipt_hash": "0x4762f5c6888d633066c4b1a52aba62858a683031f37646aac38d184b92c834da",
+      "epoch_id": 254,
+      "signal_hash": null,
+      "answer": {
+        "ai_generated": false,
+        "answer": "https://immi.homeaffairs.gov.au/ is UP (is_up: true): HTTP 200, measured latency 154 ms (second probe 21 ms, mean 88 ms) from Sydney syd1 at 2026-12-23T04:21:11.409Z.",
+        "as_of": "2026-12-23T04:21:11.409Z",
+        "confidence": 0.97,
+        "found": true,
+        "http_status": 200,
+        "intent": "SERVER_UPTIME_MONITOR",
+        "is_up": true,
+        "latency_ms": 88,
+        "reason": "https://immi.homeaffairs.gov.au/ is UP (is_up: true): HTTP 200, measured latency 154 ms (second probe 21 ms, mean 88 ms) from Sydney syd1 at 2026-12-23T04:21:11.409Z.",
+        "sources": [
+          "https://immi.homeaffairs.gov.au/"
+        ],
+        "status": "ok",
+        "summary": "https://immi.homeaffairs.gov.au/ is UP (is_up: true): HTTP 200, measured latency 154 ms (second probe 21 ms, mean 88 ms) from Sydney syd1 at 2026-12-23T04:21:11.409Z.",
+        "url": "https://immi.homeaffairs.gov.au/",
+        "verdict": "found"
+      }
+    },
+    {
+      "incident_id": "au-nab-settlement",
+      "hop": 2,
+      "role": "B2B Subledger & Three-Way Settlement Hold",
+      "miner": "asuraproof-ledger-match",
+      "intent": "INVOICE_LEDGER_RECONCILE_GENERAL",
+      "question": "Reconcile delayed settlement batch INV-AU-904 (200 units @ $180.00, total $36,000.00) against PO-7712 (200 units @ $180.00, total $36,000.00) and GRN-819 (195 units received, total $35,100.00).",
+      "executed_at": "2026-12-23T04:21:31Z",
+      "elapsed_sec": 7.67,
+      "cost_usd": 0.01,
+      "receipt_hash": "0xcd098eddcf1a1394178db7cfec806e16085cb1b5afea50d7b432c0abf19b605f",
+      "epoch_id": 254,
+      "signal_hash": null,
+      "answer": {
+        "reconciled": false,
+        "discrepancy": 900,
+        "explanation": "Invoice: 200 * 180 = 36,000. PO: 200 * 180 = 36,000. GRN: 195 * 180 = 35,100. Discrepancy = 36,000 - 35,100 = 900."
+      }
+    },
+    {
+      "incident_id": "au-bunnings-trade",
+      "hop": 2,
+      "role": "Macro Construction & Australian Unemployment Context",
+      "miner": "asuraproof-macro-stat",
+      "intent": "MACRO_ECONOMIC_INDICATOR_GENERAL",
+      "question": "What was Australia's GDP growth or unemployment rate in 2023 according to World Bank Open Data?",
+      "executed_at": "2026-12-23T04:21:45Z",
+      "elapsed_sec": 8.08,
+      "cost_usd": 0.01,
+      "receipt_hash": "0x157561d4eacdbab18d0c8f0bbff4134168b1588f7bf5567cae19a1e095d4b7d0",
+      "epoch_id": 254,
+      "signal_hash": null,
+      "answer": {
+        "rate_pct": 3.668
+      }
+    }
+  ]
+}
