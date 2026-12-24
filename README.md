@@ -51,7 +51,7 @@ Colour shows the order of consequence (origin, 1st, 2nd, 3rd, 4th+). Halo size s
 | Detonate `/detonate` | Simulate a 24-hour, 7-day or 30-day disruption of a shared provider (AWS Sydney, Akamai, Microsoft...) or an organisation (Telstra, Australia Post...). Dependants come from evidence; timing comes from how real cascades unfolded (for example Endeavour disclosed 6 days after Woolworths, Inghams 11). Paste contract terms to compute what is owed at each length. Port of Melbourne shows that no evidence exists yet instead of drawing guesses. |
 | Replay `/replay` | Drag or play the timeline. Nodes, statuses, money, investor reaction and shaded regions change to what was published by that day only. |
 | Follow the money `/money` | Losses, displaced demand and investor reaction across the cascade, each with its basis and source. |
-| My footprint `/footprint` | Name your suppliers, customers, domain, regions and industries. Cascade finds every route a cascade could take to reach you, including through shared providers you never chose together, and draws it on the map. |
+| My footprint `/footprint` | Name your suppliers, customers, domain, regions and industries. Cascade finds every route a cascade could take to reach you, including through shared providers you never chose together, and draws it on the map. For the states where you operate it also lists the grid events AEMO reported on a chosen day, with AEMO's words and notice links; WA and the NT are outside that market and show as not covered. |
 | Forecast scores `/calibration` | Brier scores for resolved forecasts. Unresolved forecasts stay open. |
 | Developers `/developers` | REST, streaming, MCP and webhook examples, the miners in use and the capabilities still missing. |
 
@@ -83,6 +83,7 @@ A miner that is still pending validation cannot be routed by the node yet; Casca
 | Headlines | #7065 `truvian-news-headlines` | Truvian | Discovery, media leads |
 | Article search | #6762 `countersign-intel` | Countersign | Leads to check |
 | Contract and regulator consequences | #7040 `sensei-disruption-cost` | defisensei-maxxing | Detonate contract results |
+| Grid supply events | `aemo-grid-events`, not registered yet, asked at its public endpoint | Chrysolite (investor567768) | Footprint power grid route |
 
 Capabilities still missing are listed in [docs/PLAN.md](docs/PLAN.md) and in the product.
 
@@ -96,6 +97,7 @@ curl -s "$base/api/cascade?id=au-woolworths-dc&trace=org:inghams"    # chain of 
 curl -N "$base/api/cascade?id=au-woolworths-dc&live=1"               # run now, server-sent events
 curl -s "$base/api/detonate" -H 'content-type: application/json' -d '{"target":"Telstra","durationHours":720,"scenario":"worst"}'
 curl -s "$base/api/footprint" -H 'content-type: application/json' -d '{"domain":"example.com.au","suppliers":["Inghams"],"states":["QLD"]}'
+curl -s "$base/api/footprint" -H 'content-type: application/json' -d '{"states":["SA","WA"],"gridDate":"2026-11-12"}'   # a real loss of supply
 curl -s "$base/api/mcp" -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 

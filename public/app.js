@@ -35,7 +35,7 @@ const state = {
 function normaliseProfile(p) {
   const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string").map((x) => x.slice(0, 80)).slice(0, 20) : []);
   const text = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
-  return { orgName: text(p?.orgName, 80), domain: text(p?.domain, 120), suppliers: list(p?.suppliers), customers: list(p?.customers), states: list(p?.states).filter((s) => /^(NSW|VIC|QLD|WA|SA|TAS|ACT|NT)$/.test(s)), industries: list(p?.industries) };
+  return { orgName: text(p?.orgName, 80), domain: text(p?.domain, 120), suppliers: list(p?.suppliers), customers: list(p?.customers), states: list(p?.states).filter((s) => /^(NSW|VIC|QLD|WA|SA|TAS|ACT|NT)$/.test(s)), industries: list(p?.industries), gridDate: /^\d{4}-\d{2}-\d{2}$/.test(p?.gridDate || "") ? p.gridDate : "" };
 }
 const app = $("#app");
 const left = $("#left");
@@ -895,6 +895,15 @@ function footprintForm() {
     b.setAttribute("aria-pressed", String(f.states.includes(s)));
     return b;
   }));
+  const day = el("input");
+  day.type = "date";
+  day.value = f.gridDate || "";
+  day.max = new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10);
+  day.setAttribute("aria-label", "Power grid day");
+  day.onchange = () => {
+    f.gridDate = day.value;
+    save("cascade-footprint-v3", f);
+  };
   left.replaceChildren(
     div("panel-head", el("h2", "", "My footprint")),
     el("p", "muted", "Describe your operations. Cascade finds every route by which a cascade could reach you, including through organisations you have never dealt with."),
@@ -903,9 +912,10 @@ function footprintForm() {
     field("suppliers", "Suppliers and providers", "Comma separated, e.g. Telstra, Inghams", true),
     field("customers", "Major customers", "Comma separated, e.g. Coles", true),
     el("div", "field", span("", "Where you operate"), states),
+    el("label", "field", span("", "Power grid day (empty for the last 24 hours)"), day),
     field("industries", "Industries", "e.g. Food, Beverage & Tobacco", true),
     btn("btn primary", "Find my exposure", runFootprint, icon("target", 16), "Find my exposure", icon("arrow", 15)),
-    el("small", "muted", "Only the domain and names are sent to the exposure service. The organisation name stays in this browser."),
+    el("small", "muted", "Only the domain, names, states and grid day are sent to the exposure service. The organisation name stays in this browser."),
   );
 }
 async function runFootprint() {
@@ -940,17 +950,49 @@ function footprintBrief(g) {
   return div(
     "brief",
     div("brief-head", span("eyebrow", "My footprint"), el("h1", "", r.self.name), el("p", "muted", r.note)),
-    div("stats three", stat("Direct routes", String(r.direct), "named suppliers or customers"), stat("Indirect routes", String(r.indirect), "shared providers, regions, industries"), stat("Your providers", String(r.self.providers?.length || 0), (r.self.providers || []).slice(0, 3).join(", ") || "add a domain")),
+    div("stats three", stat("Direct routes", String(r.direct), "named suppliers or customers"), stat("Indirect routes", String(r.indirect), "shared providers, power grid, regions, industries"), stat("Your providers", String(r.self.providers?.length || 0), (r.self.providers || []).slice(0, 3).join(", ") || "add a domain")),
     section(
       "Routes",
       ...(r.routes.length
         ? r.routes.slice(0, 30).map((x) => {
+            if (x.route === "grid") return gridRoute(x);
             const b = btn("route action", `Show route via ${x.viaName || x.route}`, () => pick(x), div("row", chip(x.route), badge(x.status), span("muted mono", x.origin)), el("p", "", x.statement));
             if (state.footprint.route === x) b.setAttribute("aria-current", "true");
             return b;
           })
         : [el("p", "muted", "No route found. Add suppliers, customers or a domain.")]),
     ),
+    gridSection(r.grid),
+  );
+}
+// A grid event belongs to a region, not to an incident on the map, so its card opens AEMO's notices instead of a cascade.
+function gridRoute(x) {
+  const utc = (s) => `${date(s, true)}, ${s.slice(11, 16)} UTC`;
+  return div(
+    "route",
+    div("row", chip("power grid"), x.supplyLost === true ? badge("confirmed", "Loss of supply reported by AEMO") : badge(x.supplyLost === false ? "unaffected" : "unknown", x.supplyLost === false ? "No loss of supply reported" : "Not settled"), span("muted mono", x.region)),
+    el("p", "", x.statement),
+    ...x.events.slice(0, 5).map((e) =>
+      div(
+        "grid-event",
+        el("small", "mono muted", e.at ? utc(e.at) : "Time not stated"),
+        e.evidence[0]?.quote ? el("q", "", e.evidence[0].quote) : null,
+        el("small", "muted", e.supplyLost !== true ? "" : e.outageHours != null ? `Supply back after ${e.outageHours} h, by AEMO's notice.` : "AEMO has not stated when supply came back."),
+        div("row", ...e.evidence.filter((v) => v.url).map((v) => link(v.url, icon("external", 13), `AEMO notice ${v.noticeId || ""}${v.publishedAt ? `, ${date(v.publishedAt, true)}` : ""}`))),
+      ),
+    ),
+  );
+}
+function gridSection(grid) {
+  if (!grid) return null;
+  const quiet = grid.regions.filter((x) => !x.events.length);
+  return section(
+    "Power grid",
+    grid.window ? el("p", "muted", grid.window.date ? `AEMO notices for ${date(grid.window.date, true)} (AEST).` : "AEMO notices for the last 24 hours.") : null,
+    ...quiet.map((x) => div("row", badge(x.supplyLost === false ? "unaffected" : "unknown", x.supplyLost === false ? "No loss of supply reported" : "Unknown"), el("small", "", x.supplyLost === false ? x.name : `${x.name}. ${x.reason}`))),
+    ...grid.notCovered.map((s) => div("row", badge("unknown", "Not covered"), el("small", "", `${s === "WA" ? "Western Australia" : "Northern Territory"} is outside the National Electricity Market.`))),
+    grid.note ? el("small", "muted", grid.note) : null,
+    grid.attribution ? el("small", "muted", grid.attribution) : null,
   );
 }
 
@@ -1004,7 +1046,7 @@ function developersDoc() {
       el("small", "muted", 'MCP client config: {"mcpServers":{"telegraph-cascade":{"url":"' + base + '/api/mcp"}}}'),
     ),
     section("Webhooks", el("p", "", "Each scheduled cycle sends a cascade.changed event listing what changed per incident (new organisations, status changes, new findings) to CASCADE_WEBHOOK_URL."), el("pre", "", "X-Cascade-Signature-256: sha256=HMAC_SHA256(CASCADE_WEBHOOK_SECRET, raw body)")),
-    caps.length ? section("Telegraph miners in this product", ...caps.map((m) => div("cap", div("row", el("strong", "", m.name), chip(`#${m.id}`, "mono")), el("small", "", m.role), el("small", "muted", `${m.intent} · built by ${m.builder}`), m.docs ? link(m.docs, icon("external", 13), "Source") : null))) : null,
+    caps.length ? section("Telegraph miners in this product", ...caps.map((m) => div("cap", div("row", el("strong", "", m.name), chip(m.id ? `#${m.id}` : "not registered yet", "mono")), el("small", "", m.role), el("small", "muted", `${m.intent ? `${m.intent} · ` : ""}built by ${m.builder}`), m.docs ? link(m.docs, icon("external", 13), "Source") : null))) : null,
     gapsSection(),
   );
 }

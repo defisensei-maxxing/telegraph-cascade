@@ -109,6 +109,22 @@ export const MINERS = {
     role: "Regulator reports and contract consequences by disruption length",
     ttl: 86400,
   },
+  // Not registered on Telegraph yet, so it has no miner id and is asked at its public endpoint, labelled as such.
+  // When it is registered, set id, slug and intent here and remove `registered`; nothing else changes.
+  grid: {
+    id: null,
+    registered: false,
+    slug: "aemo-grid-events",
+    name: "Australian Grid Supply Events",
+    builder: "Chrysolite (investor567768)",
+    docs: "https://github.com/investor567768/telegraph-provider/blob/main/docs/cascade-grid.md",
+    intent: null,
+    endpoint: "/aemo-events",
+    method: "GET",
+    direct: "https://telegraph-provider.vercel.app/api/aemo-events",
+    role: "Loss of supply that AEMO reported in a grid region and day, with its notices",
+    ttl: 300,
+  },
 };
 
 // Capabilities we need and could not find on the network yet. Shown in the product and in the builder request.
@@ -410,6 +426,36 @@ export function relevantSentences(text, words, max = 5) {
   const hits = parts.filter((s) => re.test(s));
   const scored = hits.map((s, i) => [s, (amountOf(s) ? 0 : 1) * 1000 + i]);
   return scored.sort((a, b) => a[1] - b[1]).slice(0, max).map((x) => x[0]);
+}
+
+// AEMO's grid emergency notices, one entry per region asked. supplyLost is true, false or null; null means AEMO's
+// notices do not settle it or could not all be read, and is never shown as "no loss". Figures are region-wide.
+export function readGridEvents(data) {
+  const list = Array.isArray(data?.regions) ? data.regions : data?.region ? [data] : [];
+  return list.map((r) => ({
+    region: r.region,
+    window: { start: r.window?.start || null, end: r.window?.end || null },
+    supplyLost: typeof r.supply_lost === "boolean" ? r.supply_lost : null,
+    noticesChecked: r.notices_checked ?? null,
+    noticesUnread: r.notices_unread ?? null,
+    reason: norm(r.reason),
+    events: (r.events || []).map((e) => ({
+      title: norm(e.title),
+      at: e.event_time_utc || null,
+      supplyLost: typeof e.supply_lost === "boolean" ? e.supply_lost : null,
+      loadMw: e.supply_lost === true && Number.isFinite(e.load_mw) ? e.load_mw : null,
+      loadPctOfRegion: e.region_share?.load_lost_pct_of_region ?? null,
+      outageHours: Number.isFinite(e.outage_hours) ? e.outage_hours : null,
+      cause: e.cause ? norm(e.cause) : null,
+      // AEMO's sentence sits on the first notice; follow-ups are kept as links with their own dates.
+      evidence: (e.notices || []).map((n, i) => ({
+        ...evidence({ quote: i === 0 ? e.aemo_says : null, url: n.url, publisher: "AEMO", publishedAt: n.published_utc, sourceType: "market notice" }),
+        noticeId: n.notice_id ?? null,
+      })),
+    })),
+    siteNote: norm(r.site_note),
+    scope: norm(r.scope),
+  }));
 }
 
 export function readPrice(data) {
