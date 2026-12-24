@@ -5,7 +5,7 @@
 
 # Telegraph Cascade
 
-[Open the map](https://telegraph-cascade.vercel.app/) · [Watch the walkthrough](docs/cascade-demo.mp4) · [Try it](#try-it) · [Evidence](#evidence) · [API](#api) · [Security](SECURITY.md)
+[Open the map](https://telegraph-cascade.vercel.app/) · [Watch the walkthrough](docs/cascade-demo.mp4) · [Developer Quickstart](docs/QUICKSTART.md) · [Try it](#try-it) · [Evidence](#evidence) · [API](#api) · [Security](SECURITY.md)
 
 ![Sydney](https://img.shields.io/badge/Sydney-syd1-087d76) ![Node](https://img.shields.io/badge/Node-24-142038) ![MCP](https://img.shields.io/badge/MCP-JSON--RPC-087d76)
 
@@ -61,6 +61,8 @@ flowchart LR
 ```
 
 ## API
+
+For a copy-pasteable 3-command setup covering `/api/live-feed`, Claude Desktop / Cursor MCP config, paid `*wire` and `asuraproof` escrow receipts and HMAC-SHA256 webhook verification, see [docs/QUICKSTART.md](docs/QUICKSTART.md).
 
 Run `npm ci` with Node 24. Use `npm run dev` for the local desk at `http://127.0.0.1:4972`. `npm run build` refreshes the offline snapshot. Run `bash verify.sh` for the release checks with Chrome installed.
 
