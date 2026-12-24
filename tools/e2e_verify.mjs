@@ -1,267 +1,143 @@
 #!/usr/bin/env node
-// Full headless Chrome E2E layout, CSP, menu keyboard/Escape, theme persistence and multi-viewport check.
+// SPDX-License-Identifier: Apache-2.0
+// Headless Chrome: every route at phone, tablet, laptop and desktop sizes in both themes under the production CSP,
+// with accessibility checks and the core journeys (select, scenario, replay, layout, search, detonate, footprint).
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import http from "node:http";
-import path from "node:path";
 import { chromium } from "playwright";
+import { start, HEADERS } from "./serve.mjs";
 
-import incidentsHandler from "../api/incidents.js";
-import investigateHandler from "../api/investigate.js";
-import detonateHandler from "../api/detonate.js";
-import footprintHandler from "../api/footprint.js";
-import marketHandler from "../api/market.js";
-import mcpHandler from "../api/mcp.js";
-import webhooksHandler from "../api/webhooks.js";
-import signalsHandler from "../api/signals.js";
-import liveFeedHandler from "../api/live-feed.js";
+const srv = await start(0);
+const base = process.env.CASCADE_BASE || `http://127.0.0.1:${srv.address().port}`;
+const browser = await chromium.launch({ executablePath: fs.existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : undefined });
+const routes = ["/live", "/detonate", "/replay", "/money", "/footprint", "/calibration", "/developers"];
+const viewports = [
+  [360, 640, true],
+  [834, 1112, true],
+  [1280, 800, false],
+  [1920, 1080, false],
+];
+const axe = fs.readFileSync("node_modules/axe-core/axe.min.js", "utf8");
+const nodes = (page) => page.locator(".stage .node").count();
+const settle = (page) => page.waitForFunction(() => document.querySelectorAll(".stage .node").length > 3, null, { timeout: 20000 });
 
-const PUBLIC_DIR = path.join(process.cwd(), "public");
-const CSP =
-  "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://devnode.telegraphprotocol.com; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'";
-
-const API_MAP = {
-  "/api/signals": signalsHandler,
-  "/api/live-feed": liveFeedHandler,
-  "/api/incidents": incidentsHandler,
-  "/api/investigate": investigateHandler,
-  "/api/detonate": detonateHandler,
-  "/api/footprint": footprintHandler,
-  "/api/market": marketHandler,
-  "/api/mcp": mcpHandler,
-  "/api/webhooks": webhooksHandler,
-};
-
-const MIME = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".js": "application/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".woff2": "font/woff2",
-  ".webp": "image/webp",
-};
-
-function startServer() {
-  return new Promise((resolve) => {
-    const srv = http.createServer(async (req, res) => {
-      res.setHeader("Content-Security-Policy", CSP);
-      res.setHeader("X-Content-Type-Options", "nosniff");
-      res.setHeader("X-Frame-Options", "DENY");
-      res.setHeader("Cache-Control", "max-age=0, must-revalidate");
-
-      const u = new URL(req.url, "http://127.0.0.1");
-      if (API_MAP[u.pathname]) {
-        await API_MAP[u.pathname](req, res);
-        return;
-      }
-
-      let rel = u.pathname;
-      if (
-        ["/", "/live", "/detonate", "/replay", "/money", "/footprint", "/calibration", "/developers"].includes(
-          rel,
-        )
-      ) {
-        rel = "/index.html";
-      }
-      const fp = path.join(PUBLIC_DIR, rel);
-      if (!fp.startsWith(PUBLIC_DIR) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) {
-        res.statusCode = 404;
-        res.end("Not found");
-        return;
-      }
-      res.statusCode = 200;
-      res.setHeader("Content-Type", MIME[path.extname(fp)] || "application/octet-stream");
-      res.end(fs.readFileSync(fp));
-    });
-    srv.listen(process.argv.includes("--serve") ? 4972 : 0, "127.0.0.1", () => resolve(srv));
-  });
-}
-
-async function main() {
-  const srv = await startServer();
-  const port = srv.address().port;
-  const base = process.env.CASCADE_BASE || `http://127.0.0.1:${port}`;
-  if (process.argv.includes("--serve")) return console.log(base);
-  const browser = await chromium.launch({
-    executablePath: fs.existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : undefined,
-    headless: true,
-  });
-
-  try {
-    const viewports = [
-      [360, 640],
-      [768, 1024],
-      [1280, 800],
-      [1920, 1080],
-    ];
-    const routes = ["/live", "/detonate", "/replay", "/money", "/footprint", "/calibration", "/developers"];
-
-    for (const theme of ["light", "dark"]) {
-      for (const [w, h] of viewports) {
-        const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: theme });
-        const page = await ctx.newPage();
-        const errors = [];
-        page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
-        page.on("console", (msg) => {
-          if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
-        });
-
-        for (const rt of routes) {
-          const resp = await page.goto(`${base}${rt}`, { waitUntil: "domcontentloaded" });
-          assert.equal(resp.headers()["content-security-policy"], CSP, "CSP header must match exactly");
-          await page.waitForSelector("h1");
-          assert.notEqual(await page.locator("h1").innerText(), "Desk unavailable");
-          if (rt === "/detonate") await page.waitForSelector(".map-stage");
-          if (rt === "/footprint") await page.waitForSelector(".statline");
-          await page.evaluate(() => document.fonts.ready);
-          if (w === 1280 && !process.env.CASCADE_BASE) {
-            await page.evaluate(fs.readFileSync("node_modules/axe-core/axe.min.js", "utf8"));
-            const issues = await page.evaluate(async () => {
-              await Promise.all(
-                document
-                  .getAnimations()
-                  .filter((a) => a.effect.getTiming().iterations !== Infinity)
-                  .map((a) => a.finished.catch(() => {})),
-              );
-              return (await window.axe.run()).violations.map((v) => [v.id, v.nodes.map((n) => n.target)]);
-            });
-            assert.deepEqual(issues, [], rt + " " + JSON.stringify(issues));
-          }
-          const dims = await page.evaluate(() => {
-            const offenders = [];
-            for (const el of document.querySelectorAll("*")) {
-              const r = el.getBoundingClientRect();
-              if (r.right > window.innerWidth + 0.5) {
-                offenders.push(`${el.tagName}.${el.className}=${Math.round(r.right)}`);
-              }
-            }
-            return {
-              sw: document.documentElement.scrollWidth,
-              iw: window.innerWidth,
-              themeAttr: document.documentElement.getAttribute("data-theme"),
-              offenders: offenders.slice(0, 8),
-            };
-          });
-          assert.ok(
-            dims.sw <= dims.iw,
-            `Horizontal overflow on ${rt} at ${w}x${h} (${theme}): scrollWidth=${dims.sw} > innerWidth=${dims.iw} offenders=${dims.offenders.join(",")}`,
+try {
+  for (const theme of ["dark", "light"]) {
+    for (const [w, h, mobile] of viewports) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: theme, isMobile: mobile, hasTouch: mobile });
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+      page.on("console", (m) => m.type() === "error" && !/net::ERR|Failed to load resource/.test(m.text()) && errors.push(`console: ${m.text()}`));
+      for (const rt of routes) {
+        const resp = await page.goto(base + rt, { waitUntil: "domcontentloaded" });
+        if (!process.env.CASCADE_BASE) assert.equal(resp.headers()["content-security-policy"], HEADERS["Content-Security-Policy"]);
+        await page.waitForSelector(".panel.right h1, .panel.right h2", { timeout: 25000, state: "attached" });
+        if (!["/calibration", "/developers"].includes(rt)) await settle(page);
+        const dims = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth, theme: document.documentElement.dataset.theme }));
+        assert.ok(dims.sw <= dims.iw, `horizontal overflow on ${rt} at ${w}x${h}`);
+        assert.equal(dims.theme, theme, "theme applied before first paint");
+        if (w === 1280 && !process.env.CASCADE_BASE) {
+          await page.evaluate(axe);
+          const issues = await page.evaluate(async () =>
+            (await window.axe.run(document)).violations.map((v) => [v.id, v.nodes.slice(0, 3).map((n) => n.target.join(" "))]),
           );
-          assert.equal(dims.themeAttr, theme, `Expected initial theme ${theme} with zero FOUC`);
+          assert.deepEqual(issues, [], `${rt} ${theme}: ${JSON.stringify(issues)}`);
         }
-
-        // Test keyboard menu ArrowDown + Escape quiet-flag + theme toggle on desktop width
-        if (w === 1280 && theme === "dark") {
-          await page.goto(`${base}/live`, { waitUntil: "domcontentloaded" });
-          await page.locator(".branch").nth(1).click();
-          assert.match(await page.locator("dialog").innerText(), /1,500/);
-          await page.keyboard.press("Escape");
-          const facts = await page.locator(".summary").innerText();
-          await page.getByText("Worst case", { exact: true }).click();
-          assert.match(await page.locator(".outlook").innerText(), /30 days/);
-          assert.equal(await page.locator(".summary").innerText(), facts);
-          await page.getByRole("button", { name: "Zoom in" }).click();
-          assert.ok(await page.locator(".map-stage").evaluate((e) => e.classList.contains("zoomed")));
-          await page.getByRole("button", { name: "Reset map" }).click();
-          await page.getByRole("button", { name: "Pause map animation" }).click();
-          assert.equal(
-            await page
-              .locator(".packet")
-              .first()
-              .evaluate((e) => getComputedStyle(e).animationPlayState),
-            "paused",
-          );
-          await page.locator(".search input").fill("no case matches this");
-          assert.equal(await page.locator(".case").count(), 0);
-          await page.locator(".search input").fill("Australia Post");
-          assert.equal(await page.locator(".case").count(), 1);
-          await page.locator(".case").first().click();
-          assert.match(await page.locator(".summary").innerText(), /continued/);
-          await page.getByRole("button", { name: "Evidence" }).click();
-          assert.equal(await page.locator(".inspector .sources a").count(), 3);
-          await page.getByRole("button", { name: "Overview" }).click();
-          await page.locator("#pulse-bar").click();
-          assert.match(await page.locator("dialog").innerText(), /Autonomous Signal Pulse/);
-          await page.keyboard.press("Escape");
-          await page.goto(`${base}/replay`, { waitUntil: "domcontentloaded" });
-          assert.doesNotMatch(await page.locator("main").innerText(), /1,500|restart|increasing/);
-          await page.getByRole("button", { name: "Next", exact: true }).click();
-          assert.match(await page.locator("main").innerText(), /Online orders suspended/);
-          const scrub = page.locator("input[type=range]");
-          assert.equal(await page.locator(".observed").count(), 0);
-          await scrub.fill("7");
-          assert.equal(await page.locator(".observed").count(), 6);
-          await scrub.fill("5");
-          assert.equal(await page.locator(".observed").count(), 5);
-          assert.equal(await page.locator(".observed[data-code=ACT]").count(), 0);
-          assert.doesNotMatch(await page.locator("main").innerText(), /Stock gaps in six regions/);
-          await page.emulateMedia({ reducedMotion: "reduce" });
-          await page.goto(`${base}/live`, { waitUntil: "domcontentloaded" });
-          assert.equal(
-            await page.locator(".map-stage").evaluate((e) => e.getAnimations({ subtree: true }).length),
-            0,
-          );
-          assert.equal(await page.locator(".route-line").count(), 5);
-          const firstTrigger = page.locator(".nav-trigger").first();
-          await firstTrigger.focus();
-          await page.keyboard.press("ArrowDown");
-          const expandedAfterArrow = await firstTrigger.getAttribute("aria-expanded");
-          assert.equal(expandedAfterArrow, "true", "ArrowDown must open category submenu");
-
-          await page.keyboard.press("Escape");
-          const expandedAfterEsc = await firstTrigger.getAttribute("aria-expanded");
-          assert.equal(expandedAfterEsc, "false", "Escape must close submenu without focusin re-opening it");
-
-          // Toggle theme and confirm persistence across reload
-          await page.click("#theme-toggle");
-          const toggled = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
-          assert.equal(toggled, "light");
-          await page.reload({ waitUntil: "domcontentloaded" });
-          const persisted = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
-          assert.equal(persisted, "light", "Theme selection must persist across reload");
-        }
-        if (w === 360 && theme === "light") {
-          await page.evaluate(() =>
-            localStorage.setItem(
-              "cascade-footprint",
-              '{"orgName":"<test>","states":123,"dependencies":[null]}',
-            ),
-          );
-          await page.goto(`${base}/footprint`, { waitUntil: "domcontentloaded" });
-          assert.equal(await page.locator("input[type=text]").inputValue(), "<test>");
-          assert.equal(await page.locator("input:checked").count(), 0);
-          await page.goto(`${base}/live`, { waitUntil: "domcontentloaded" });
-          await page.locator(".chooser").click();
-          await page.locator(".case").nth(3).click();
-          assert.equal(await page.locator(".case-head h2").innerText(), "Yotpo");
-          await page.locator("#mobile-nav-btn").click();
-          await page.locator(".nav-trigger").first().click();
-          await page.getByRole("menuitem", { name: "Detonate" }).click();
-          await page.getByRole("button", { name: "30 days" }).click();
-          await page.waitForSelector(".statline");
-          await page.waitForFunction(() =>
-            document.querySelector(".statline")?.textContent.includes("30 days"),
-          );
-        }
-
-        assert.deepEqual(
-          errors,
-          [],
-          `Zero console/CSP errors required at ${w}x${h} (${theme}), got: ${errors.join("; ")}`,
-        );
-        await ctx.close();
       }
+
+      if (w === 1280 && theme === "dark") {
+        await page.goto(`${base}/live?id=au-woolworths-dc`, { waitUntil: "domcontentloaded" });
+        await settle(page);
+        const all = await nodes(page);
+        assert.ok(all >= 15, `cascade has ${all} nodes`);
+        // Select a node: the inspector shows its evidence chain and the map keeps it on screen.
+        await page.locator('.node[data-id="org:inghams"]').click();
+        await page.waitForSelector(".insp-head h1");
+        assert.equal(await page.locator(".insp-head h1").innerText(), "Inghams");
+        assert.match(await page.locator(".inspector").innerText(), /how it connects to the origin/i);
+        assert.ok(await page.locator('.node[data-id="org:inghams"].selected').count());
+        assert.match(page.url(), /node=org%3Ainghams|node=org:inghams/);
+        await page.keyboard.press("Escape");
+        await page.waitForSelector(".brief .stats");
+        // Scenarios change which unconfirmed consequences count, never the confirmed facts.
+        const facts = await page.locator(".summary").innerText();
+        await page.getByRole("button", { name: "Best case" }).click();
+        const best = await page.locator(".stage .node.dim").count();
+        await page.getByRole("button", { name: "Worst case" }).click();
+        const worst = await page.locator(".stage .node.dim").count();
+        assert.ok(best > worst, `best case dims more (${best}) than worst (${worst})`);
+        assert.equal(await page.locator(".summary").innerText(), facts);
+        // Layout morph and back.
+        await page.getByRole("button", { name: "Rings", exact: true }).click();
+        await page.waitForFunction(() => document.querySelector(".stage").dataset.layout === "rings");
+        await page.getByRole("button", { name: "Map", exact: true }).click();
+        await page.waitForFunction(() => document.querySelector(".stage").dataset.layout === "geo");
+        // Search palette.
+        await page.keyboard.press("Control+k");
+        await page.locator("#palette input").fill("Coles");
+        await page.keyboard.press("Enter");
+        await page.waitForSelector(".insp-head h1");
+        assert.equal(await page.locator(".insp-head h1").innerText(), "Coles");
+        await page.keyboard.press("Escape");
+        // Timeline: an early date shows fewer nodes and switches to Replay.
+        await page.locator("#timeline input[type=range]").fill("3");
+        await page.waitForFunction(() => location.pathname === "/replay");
+        await page.waitForTimeout(600);
+        assert.ok((await nodes(page)) < all, "replay hides later consequences");
+        assert.doesNotMatch(await page.locator(".panel.right").innerText(), /\$180M|Inghams reported/);
+        // Detonate: a longer, worse disruption reaches more organisations.
+        await page.goto(`${base}/detonate`, { waitUntil: "domcontentloaded" });
+        await page.waitForSelector(".brief.sim");
+        await page.locator(".panel.left select").selectOption("org:telstra");
+        await page.getByRole("button", { name: "24 hours" }).click();
+        await page.getByRole("button", { name: "Best" }).click();
+        await page.waitForFunction(() => /24 hours · Best case/.test(document.querySelector(".brief.sim .eyebrow")?.textContent || ""), null, { timeout: 30000 });
+        const short = Number(await page.locator(".brief.sim .stat .value").first().innerText());
+        await page.getByRole("button", { name: "30 days" }).click();
+        await page.getByRole("button", { name: "Worst" }).click();
+        await page.waitForFunction(() => /30 days · Worst case/.test(document.querySelector(".brief.sim .eyebrow")?.textContent || ""), null, { timeout: 30000 });
+        const long = Number(await page.locator(".brief.sim .stat .value").first().innerText());
+        assert.ok(long > short, `30 days worst (${long}) exposes more than 24 hours best (${short})`);
+        assert.ok(await page.locator(".sim-banner:not([hidden])").count());
+        // Footprint: a named supplier traces a route through a cascade.
+        await page.goto(`${base}/footprint`, { waitUntil: "domcontentloaded" });
+        await page.locator('input[aria-label="Suppliers and providers"]').fill("Inghams");
+        await page.locator('input[aria-label="Suppliers and providers"]').dispatchEvent("change");
+        await page.getByRole("button", { name: "Find my exposure" }).click();
+        await page.waitForSelector(".route", { timeout: 45000 });
+        assert.match(await page.locator(".panel.right").innerText(), /Inghams, which you named as a supplier/);
+        // Reduced motion: no running animations on the stage.
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.goto(`${base}/live`, { waitUntil: "domcontentloaded" });
+        await settle(page);
+        await page.waitForTimeout(300);
+        const running = await page.evaluate(() => document.querySelector(".stage").getAnimations({ subtree: true }).filter((a) => a.playState === "running" && a.effect?.getTiming().iterations === Infinity).length);
+        assert.equal(running, 0, "no looping motion with reduced motion");
+        // Theme persists.
+        await page.click("#theme-toggle");
+        await page.reload({ waitUntil: "domcontentloaded" });
+        assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
+      }
+      if (w === 360 && theme === "light") {
+        await page.goto(`${base}/live`, { waitUntil: "domcontentloaded" });
+        await settle(page);
+        // The sheet sits below the map; tabs switch between incidents and the brief.
+        const sheet = await page.locator("#sheet").boundingBox();
+        assert.ok(sheet.y > h * 0.5, "the map keeps most of the screen");
+        await page.getByRole("tab", { name: "Incidents" }).click();
+        await page.locator(".case", { hasText: "Yotpo" }).click();
+        await page.waitForFunction(() => /Yotpo/.test(document.querySelector(".panel.right h1")?.textContent || ""), null, { timeout: 20000 });
+        await page.locator(".sheet-grip").click();
+        await page.waitForTimeout(700);
+        assert.ok((await page.locator("#sheet").boundingBox()).height > sheet.height, "tapping the grip opens the sheet");
+      }
+      assert.deepEqual(errors, [], `${w}x${h} ${theme}: ${errors.join("; ")}`);
+      await ctx.close();
     }
-    console.log(
-      "Headless Chrome E2E (4 viewports x 2 themes x 7 routes, strict CSP, zero overflow, menu keyboard & theme persistence): ALL PASSED",
-    );
-  } finally {
-    await browser.close();
-    srv.close();
   }
+  console.log("Headless Chrome E2E (4 viewports x 2 themes x 7 routes, CSP, axe, journeys, reduced motion): ALL PASSED");
+} finally {
+  await browser.close();
+  srv.close();
 }
-
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});

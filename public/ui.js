@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-zkasuran-SAND-1.0
+// SPDX-License-Identifier: Apache-2.0
 export function el(tag, cls, ...items) {
   const node = document.createElement(tag);
   if (cls) node.className = cls;
@@ -62,6 +62,17 @@ const paths = {
   info: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.5",
   download: "M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5",
   refresh: "M20 10a8.2 8.2 0 1 0-.5 6M20 4v6h-6",
+  rings: "M12 12m-2 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0M12 12m-6 0a6 6 0 1 0 12 0 6 6 0 1 0-12 0M12 12m-10 0a10 10 0 1 0 20 0 10 10 0 1 0-20 0",
+  globe: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3",
+  target: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0",
+  user: "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21c0-4 3.6-7 8-7s8 3 8 7",
+  command: "M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z",
+  question: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14m0 3v.5",
+  quote: "M7 7h4v4c0 3-1.5 5-4 6m8-10h4v4c0 3-1.5 5-4 6",
+  spark: "M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5m7 7L18 18M6 18l2.5-2.5m7-7L18 6",
+  chart: "M3 20h18M6 16l4-5 3 3 5-7",
+  list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+  external: "M14 4h6v6m0-6L10 14M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
 };
 export function icon(name, size = 18) {
   return svg(
@@ -116,14 +127,15 @@ export function details(label, ...kids) {
   return el("details", "", el("summary", "", label), ...kids);
 }
 export function source(s) {
+  if (!s) return null;
   return link(
     /^https:\/\//.test(s.url) ? s.url : "/live",
-    span("", s.label, el("small", "", date(s.at, true))),
+    span("", s.label || s.publisher || "Source", s.at || s.publishedAt ? el("small", "", date(s.at || s.publishedAt, true)) : null),
     icon("upRight", 16),
   );
 }
 export function modal(title, ...kids) {
-  const dialog = $("dialog");
+  const dialog = document.getElementById("modal");
   const heading = el("h2", "", title);
   heading.id = "popup-title";
   $("#popup").replaceChildren(

@@ -1,181 +1,151 @@
-// SPDX-License-Identifier: LicenseRef-zkasuran-SAND-1.0
-import {
-  $,
-  el,
-  span,
-  div,
-  btn,
-  icon,
-  tool,
-  link,
-  modal,
-  toast,
-  request,
-  getStorage,
-  save,
-  source,
-  date,
-  aud,
-  details,
-  json,
-} from "./ui.js";
-import { atlas } from "./atlas.js";
-import { renderPage } from "./pages.js";
+// SPDX-License-Identifier: Apache-2.0
+// Telegraph Cascade. One persistent map, panels that float over it, and every route a different lens on the
+// same cascade: Live, Detonate, Replay, Follow the money, My footprint, Forecast scores and Developers.
+import { $, el, div, span, btn, icon, link, modal, toast, request, getStorage, save, date, details, json, source } from "./ui.js";
+import { createStage } from "./stage.js";
+import { createSheet } from "./sheet.js";
+import { STATUS, KINDS, projectAsOf, stats as cascadeStats, diff, audM, range } from "./core.js";
+import { badge, chip, stat, section, nodeInspector, moneyLedger, callCard, questionRow, evidenceItem, verificationLine } from "./panels.js";
 
-const seed = window.CASCADE_SEED;
-const root = $("#view-root");
-const params = new URLSearchParams(location.search);
-const route = location.pathname === "/" ? "/live" : location.pathname;
-const menu = [
-  [
-    "Workspace",
-    [
-      ["Incident map", "/live", "map"],
-      ["Signal pulse", "/live#pulse", "radio"],
-      ["Signal stream", "/live#stream", "signal"],
-      ["Detonate", "/detonate", "bolt"],
-      ["Replay", "/replay", "replay"],
-    ],
-  ],
-  [
-    "Exposure",
-    [
-      ["Follow the money", "/money", "money"],
-      ["My footprint", "/footprint", "footprint"],
-      ["Shared dependencies", "/live#infra", "graph"],
-    ],
-  ],
-  [
-    "Reports",
-    [
-      ["Forecast scores", "/calibration", "pulse"],
-      ["Telegraph receipts", "/calibration#scope", "shield"],
-    ],
-  ],
-  [
-    "Developers",
-    [
-      ["Agent console", "/developers", "graph"],
-      ["REST & webhooks", "/developers#webhooks", "book"],
-    ],
-  ],
-];
-const modeNames = [
-  ["Live", "/live", "radio"],
-  ["Detonate", "/detonate", "bolt"],
-  ["Replay", "/replay", "replay"],
-];
-let inc,
-  scenario = "baseline",
-  tab = "Overview",
-  filter = "All",
-  historyLog = [],
-  streamError = false,
-  livePulse = null,
-  pulseLoading = false,
-  pulseError = false;
-let currentCheck,
-  query = "",
-  previousVisit = getStorage("cascade-visit", ""),
-  lastRun;
-const reports = new Map();
-const updateUrl = (id, path = route) => `${path}?id=${id}`;
-function closeMenus() {
-  for (const b of document.querySelectorAll(".nav-trigger")) b.setAttribute("aria-expanded", "false");
+const seed = window.CASCADE_SEED || { incidents: [], calibration: { metrics: {}, ledger: [] }, mcpEvidence: { mcp_investigations: [] } };
+const ROUTES = {
+  live: { title: "Live", icon: "radio", mode: true },
+  detonate: { title: "Detonate", icon: "bolt", mode: true },
+  replay: { title: "Replay", icon: "replay", mode: true },
+  money: { title: "Follow the money", short: "Money", icon: "money" },
+  footprint: { title: "My footprint", short: "Footprint", icon: "footprint" },
+  calibration: { title: "Forecast scores", short: "Scores", icon: "pulse" },
+  developers: { title: "Developers", short: "API", icon: "book" },
+};
+const state = {
+  route: "live",
+  index: null,
+  incidentId: null,
+  cascade: null,
+  selected: null,
+  scenario: "baseline",
+  asOf: null,
+  playing: null,
+  detonate: { target: null, hours: 168, scenario: "baseline", result: null, day: null, targets: null, contract: "" },
+  footprint: { input: normaliseProfile(getStorage("cascade-footprint-v3", {})), result: null, route: null },
+  live: { running: false, events: [], source: null },
+  query: "",
+};
+// Stored profiles come from this browser only; anything malformed is reset rather than trusted.
+function normaliseProfile(p) {
+  const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string").map((x) => x.slice(0, 80)).slice(0, 20) : []);
+  const text = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
+  return { orgName: text(p?.orgName, 80), domain: text(p?.domain, 120), suppliers: list(p?.suppliers), customers: list(p?.customers), states: list(p?.states).filter((s) => /^(NSW|VIC|QLD|WA|SA|TAS|ACT|NT)$/.test(s)), industries: list(p?.industries) };
 }
-function nav() {
-  const nav = $("#primary-nav"),
-    mobile = $("#mobile-nav-btn");
-  mobile.append(icon("menu"));
-  mobile.onclick = () => {
-    mobile.ariaExpanded = String(nav.classList.toggle("shown"));
-    closeMenus();
-  };
-  let quiet = false;
-  for (const [name, items] of menu) {
-    const links = items.map(([text, url, mark]) => {
-      const a = link(url, icon(mark, 17), text);
-      a.setAttribute("role", "menuitem");
-      return a;
-    });
-    function open() {
-      closeMenus();
-      trigger.ariaExpanded = "true";
-    }
-    const trigger = btn(
-      "nav-trigger",
-      name,
-      () => {
-        if (trigger.ariaExpanded === "true" && mobile.offsetWidth) closeMenus();
-        else open();
-      },
-      name,
-      icon("down", 14),
-    );
-    trigger.setAttribute("aria-haspopup", "menu");
-    trigger.ariaExpanded = "false";
-    const group = div("nav-cat", trigger, div("nav-menu", links));
-    group.lastChild.setAttribute("role", "menu");
-    group.lastChild.setAttribute("aria-label", name);
-    group.classList.toggle(
-      "current",
-      items.some(([, url]) => url === route),
-    );
-    group.onpointerenter = (e) => {
-      if (e.pointerType === "mouse" && !mobile.offsetWidth) open();
-    };
-    group.onpointerleave = (e) => {
-      if (e.pointerType === "mouse" && !mobile.offsetWidth) trigger.ariaExpanded = "false";
-    };
-    group.onfocusin = () => {
-      if (!quiet && !mobile.offsetWidth) open();
-    };
-    group.onfocusout = (e) => {
-      if (!group.contains(e.relatedTarget)) trigger.ariaExpanded = "false";
-    };
-    group.onkeydown = (e) => {
-      if (e.key === "Escape") {
-        closeMenus();
-        quiet = true;
-        trigger.focus();
-        quiet = false;
-        e.stopPropagation();
-      }
-      if (["ArrowDown", "ArrowUp"].includes(e.key)) {
-        e.preventDefault();
-        open();
-        const i = links.indexOf(document.activeElement);
-        links[
-          i < 0
-            ? e.key === "ArrowDown"
-              ? 0
-              : links.length - 1
-            : (i + (e.key === "ArrowDown" ? 1 : -1) + links.length) % links.length
-        ].focus();
-      }
-    };
-    nav.append(group);
+const app = $("#app");
+const left = $("#left");
+const right = $("#right");
+const timeline = $("#timeline");
+// The part of the screen the map can use: everything not covered by the header, panels, sheet or timeline.
+function insets() {
+  const W = innerWidth,
+    H = innerHeight;
+  const shown = (e) => e && !e.hidden && getComputedStyle(e).display !== "none" && getComputedStyle(e).opacity !== "0";
+  const box = (sel) => document.querySelector(sel)?.getBoundingClientRect();
+  const out = { top: (box(".topbar")?.bottom || 0) + 10, left: 10, right: 10, bottom: 10 };
+  if (window.matchMedia("(max-width: 899px)").matches) {
+    const sh = box("#sheet");
+    if (sh && sh.left > W * 0.3) out.right = W - sh.left + 10;
+    else if (sh) out.bottom = H - sh.top + 10;
+    const ui = box("#map-ui");
+    if (ui) out.top = Math.max(out.top, ui.bottom + 6);
+  } else {
+    const l = box(".panel.left"),
+      r = box(".panel.right");
+    if (shown($(".panel.left")) && l && l.right > 0) out.left = l.right + 12;
+    if (shown($(".panel.right")) && r && r.left < W) out.right = W - r.left + 12;
   }
-  const close = () => {
-    nav.classList.remove("shown");
-    mobile.ariaExpanded = "false";
-    closeMenus();
+  const t = box("#timeline");
+  if (shown($("#timeline")) && t && t.height) out.bottom = Math.max(out.bottom, H - t.top + 8);
+  return out;
+}
+const stage = createStage($("#stage-host"), {
+  onSelect: (id) => select(id),
+  onBackground: () => state.selected && select(null),
+  insets,
+});
+const sheet = createSheet($("#sheet"), $("#sheet-head"), { onSnap: () => stage.fit(null, { ms: 400 }) });
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ---------- routing with view transitions ----------
+function routeFromPath() {
+  const p = location.pathname.replace(/^\/+|\/+$/g, "") || "live";
+  return ROUTES[p] ? p : "live";
+}
+function href(route, id = state.incidentId) {
+  return `/${route}${id ? `?id=${encodeURIComponent(id)}` : ""}`;
+}
+function routeLink(route, ...kids) {
+  const a = link(href(route), ...kids);
+  a.dataset.route = route;
+  return a;
+}
+function go(route, { id = state.incidentId, replace = false } = {}) {
+  const url = href(route, id);
+  const run = () => {
+    history[replace ? "replaceState" : "pushState"](null, "", url);
+    return boot({ keepCascade: id === state.incidentId });
   };
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest("nav,#mobile-nav-btn") || e.target.closest("a")) close();
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") close();
-  });
-  $("#profile").prepend(icon("footprint", 19));
+  if (document.startViewTransition && !reduced()) document.startViewTransition(run);
+  else run();
+}
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-route]");
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+  e.preventDefault();
+  go(a.dataset.route, { id: a.dataset.id || state.incidentId });
+});
+addEventListener("popstate", () => boot({ keepCascade: true }));
+
+// ---------- top bar ----------
+function topbar() {
+  const modes = $("#modes"),
+    views = $("#views");
+  modes.replaceChildren(
+    ...Object.entries(ROUTES)
+      .filter(([, r]) => r.mode)
+      .map(([k, r]) => {
+        const a = link(href(k), icon(r.icon, 15), span("", r.title));
+        a.dataset.route = k;
+        if (state.route === k) a.setAttribute("aria-current", "page");
+        return a;
+      }),
+  );
+  views.replaceChildren(
+    ...Object.entries(ROUTES)
+      .filter(([, r]) => !r.mode)
+      .map(([k, r]) => {
+        const a = link(href(k), icon(r.icon, 15), span("", r.short));
+        a.dataset.route = k;
+        a.title = r.title;
+        if (state.route === k) a.setAttribute("aria-current", "page");
+        return a;
+      }),
+  );
+  const s = $("#search-btn");
+  const kbd = el("kbd", "", navigator.platform?.includes("Mac") ? "⌘K" : "Ctrl K");
+  kbd.setAttribute("aria-hidden", "true");
+  s.replaceChildren(icon("search", 15), span("label", "Search"), kbd);
+  s.onclick = palette;
+  const menu = $("#menu-btn");
+  menu.replaceChildren(icon("menu", 18));
+  menu.onclick = () => {
+    const open = document.body.classList.toggle("menu-open");
+    menu.setAttribute("aria-expanded", String(open));
+  };
   const theme = $("#theme-toggle");
   const sync = () => {
     const dark = document.documentElement.dataset.theme === "dark";
-    theme.ariaPressed = String(dark);
-    theme.replaceChildren(icon(dark ? "sun" : "moon", 20));
+    theme.setAttribute("aria-pressed", String(dark));
+    theme.replaceChildren(icon(dark ? "sun" : "moon", 17));
   };
   theme.onclick = () => {
-    const t = theme.ariaPressed === "true" ? "light" : "dark";
+    const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = t;
     try {
       localStorage.setItem("cascade-theme", t);
@@ -183,913 +153,969 @@ function nav() {
     sync();
   };
   sync();
-  $("dialog").onclick = (e) => {
-    if (e.target === $("dialog") && e.clientX < $("dialog").getBoundingClientRect().left) $("dialog").close();
-  };
-  $("dialog").onclose = () => $("#popup").replaceChildren();
+}
+function netStatus(feed) {
+  const n = $("#net");
+  const mode = state.index?.transport;
+  const viaTelegraph = mode?.startsWith("telegraph");
+  n.replaceChildren(
+    span(`dot ${viaTelegraph ? "ok" : "warn"}`),
+    span("", feed?.telegraph?.epoch ? `Epoch ${feed.telegraph.epoch}` : "Telegraph"),
+    span("muted net-mode", viaTelegraph ? "direct miner requests" : "miner endpoints"),
+  );
+  n.title = viaTelegraph
+    ? "Intelligence requests go through Telegraph's direct miner request mechanism."
+    : "No Telegraph key is configured on this server, so miners are asked at their registered endpoints. Each finding is labelled.";
 }
 
-function modes() {
+// ---------- map controls, legend ----------
+function mapUi() {
+  const ui = $("#map-ui");
+  const layout = btn("tool", "Switch layout", () => {
+    stage.setLayout(stage.layout === "geo" ? "rings" : "geo");
+    mapUi();
+  }, icon(stage.layout === "geo" ? "rings" : "map", 16), span("", stage.layout === "geo" ? "Rings" : "Map"));
+  layout.title = stage.layout === "geo" ? "Arrange by order of consequence" : "Arrange by location";
+  const layerBtn = (name, label, ico) => {
+    const b = btn("tool", label, () => {
+      stage.setLayer(name, !stage.layers[name]);
+      mapUi();
+      if (name === "infrastructure") paint({ fit: false });
+    }, icon(ico, 15), span("", label));
+    b.setAttribute("aria-pressed", String(!!stage.layers[name]));
+    return b;
+  };
+  ui.replaceChildren(
+    div("tool-group", btn("tool icon-only", "Zoom in", () => stage.zoom(1.5), icon("plus", 16)), btn("tool icon-only", "Zoom out", () => stage.zoom(1 / 1.5), icon("minus", 16)), btn("tool icon-only", "Show the whole cascade", () => stage.fitAll(), icon("reset", 16))),
+    div("tool-group", layout, layerBtn("infrastructure", "Providers", "cloud")),
+    legend(),
+  );
+}
+function legend() {
+  const g = state.route === "detonate" ? state.detonate.result : state.cascade;
+  const s = g?.stats || {};
+  const item = (cls, text) => span(`lg ${cls}`, el("i"), text);
+  const box = details(
+    "Key",
+    div("lg-grid", item("o-0", "Origin"), item("o-1", "1st order"), item("o-2", "2nd order"), item("o-3", "3rd order"), item("o-4", "4th+")),
+    div("lg-grid", item("st-confirmed", "Confirmed"), item("st-stated", "Named in disclosure"), item("st-estimated", "Estimate"), item("st-documented", "Documented link, effect unknown"), item("st-observed", "Observed (market, DNS)"), item("st-simulated", "Simulation")),
+    div("lg-grid", item("shape-circle", "Organisation"), item("shape-sector", "Group or sector"), item("shape-market", "Shareholders"), item("shape-provider", "Provider"), item("unplaced", "Location not recorded")),
+    el("small", "muted", "Halo size shows a quantified amount: red for losses, green for estimated gains. Moving dashes show the direction consequences travel. Lines are relationships, not freight routes."),
+  );
+  box.className = "legend";
+  const summary = box.querySelector("summary");
+  summary.replaceChildren(...[icon("info", 14), span("", "Key"), s.nodes ? span("muted", `${s.nodes} nodes · depth ${s.depth ?? 0}`) : null].filter(Boolean));
+  return box;
+}
+
+// ---------- data ----------
+async function loadIndex() {
+  if (state.index) return state.index;
+  try {
+    state.index = await request("/api/cascade", null, 12000);
+  } catch {
+    const i = await request("/data/cascades/index.json", null, 8000).catch(() => ({ cascades: [] }));
+    state.index = {
+      transport: "snapshot",
+      incidents: seed.incidents.map((x) => ({ ...x, ...(i.cascades.find((c) => c.id === x.id) || {}) })),
+      discovered: [],
+      capabilities: [],
+      gaps: [],
+    };
+  }
+  return state.index;
+}
+const cache = new Map();
+async function loadCascade(id) {
+  if (cache.has(id)) return cache.get(id);
+  let g;
+  try {
+    g = await request(`/api/cascade?id=${encodeURIComponent(id)}`, null, 15000);
+  } catch {
+    g = await request(`/data/cascades/${encodeURIComponent(id)}.json`, null, 15000);
+  }
+  cache.set(id, g);
+  return g;
+}
+const incidentMeta = (id) => seed.incidents.find((i) => i.id === id) || state.index?.incidents.find((i) => i.id === id) || null;
+
+// ---------- painting ----------
+function current() {
+  if (state.route === "detonate") return state.detonate.result;
+  let g = state.cascade;
+  if (!g) return null;
+  if (state.asOf) g = projectAsOf(g, state.asOf);
+  if (state.route === "footprint" && state.footprint.route?.incidentId === g.incidentId) g = withYou(g, state.footprint.route);
+  return g;
+}
+function withYou(g, r) {
+  if (!r.via) return g;
+  const you = { id: "you", name: state.footprint.result?.self?.name || "Your organisation", kind: "organisation", status: "unknown", depth: (g.nodes.find((n) => n.id === r.via)?.depth ?? 0) + 1, tags: ["you"], place: null };
+  return { ...g, nodes: [...g.nodes, you], links: [...g.links, { id: "l_you", from: r.via, to: "you", kind: r.route === "shared provider" ? "infrastructure" : "dependency", status: r.route === "shared provider" ? "observed" : "documented", relation: r.statement }] };
+}
+// Shading only where the organisation's own dated notices name an affected area (projected to the replay date).
+function regionsFor(g) {
+  if (!g || state.route === "detonate") return [];
+  return [...new Set((g.findings || []).filter((f) => f.kind === "geography").flatMap((f) => f.regions || []))];
+}
+function paint({ fit = true, reveal = true } = {}) {
+  const g = current();
+  app.dataset.route = state.route;
+  app.classList.toggle("doc-mode", ["calibration", "developers"].includes(state.route));
+  stage.setLayer("money", state.route === "money");
+  if (g) {
+    stage.render(g, { simulation: state.route === "detonate", fitView: fit, reveal });
+    stage.setRegions(regionsFor(g));
+    applyDim(g);
+    if (state.selected && g.nodes.some((n) => n.id === state.selected)) stage.select(state.selected, { focus: false });
+  }
+  mapUi();
+}
+function scenarioKeep(g) {
+  if (state.route !== "live" || state.scenario === "worst") return null;
+  const keep = new Set(g.nodes.filter((n) => n.depth === 0 || n.kind === "provider" || n.kind === "market" || ["confirmed", "stated", "origin", "observed"].includes(n.status) || (state.scenario === "baseline" && n.status === "estimated")).map((n) => n.id));
+  return keep;
+}
+function applyDim(g) {
+  if (state.route === "money") return stage.dim(new Set(g.nodes.filter((n) => n.depth === 0 || n.kind === "market" || (n.money || []).length || (n.tags || []).includes("possible beneficiary")).map((n) => n.id)));
+  if (state.route === "detonate" && state.detonate.day != null) return stage.dim(new Set(g.nodes.filter((n) => n.depth === 0 || (n.exposedFromDay ?? 0) <= state.detonate.day).map((n) => n.id)));
+  stage.dim(scenarioKeep(g));
+}
+
+function select(id, { focus = true } = {}) {
+  state.selected = id;
+  const u = new URL(location.href);
+  if (id) u.searchParams.set("node", id);
+  else u.searchParams.delete("node");
+  history.replaceState(null, "", u);
+  stage.select(id, { focus });
+  renderRight();
+  if (id) sheet.open("half");
+}
+
+// ---------- left panel ----------
+function renderLeft() {
+  const r = state.route;
+  if (r === "detonate") return detonateControls();
+  if (r === "footprint") return footprintForm();
+  if (r === "calibration" || r === "developers") return left.replaceChildren(docNav());
+  return incidentList();
+}
+function incidentList() {
+  const input = el("input");
+  input.type = "search";
+  input.placeholder = "Filter incidents";
+  input.value = state.query;
+  input.setAttribute("aria-label", "Filter incidents");
+  input.oninput = () => {
+    state.query = input.value;
+    list.replaceChildren(...rows());
+  };
+  const rows = () =>
+    (state.index?.incidents || [])
+      .filter((i) => `${i.organisation} ${i.title} ${i.status}`.toLowerCase().includes(state.query.toLowerCase()))
+      .map((i) => {
+        const meta = incidentMeta(i.id) || i;
+        const s = i.stats || {};
+        const ico = i.discovered ? "spark" : meta.icon || "cloud";
+        const a = link(href(state.route === "replay" || state.route === "money" ? state.route : "live", i.id), span(`org-ico ${ico}`, icon(ico, 18)), span("case-copy", el("strong", "", i.organisation), span("muted", meta.title || i.title), span("case-meta", i.discovered ? chip("Discovered", "tg") : span(`status ${meta.status}`, el("i"), meta.status), el("time", "mono", date(meta.updatedAt || i.updatedAt)))), s.nodes ? span("case-stats mono", span("", `${s.organisations ?? s.nodes}`), el("small", "", "orgs"), span("", `${s.depth}`), el("small", "", "deep")) : null);
+        a.className = "case";
+        a.dataset.route = state.route === "replay" || state.route === "money" ? state.route : "live";
+        a.dataset.id = i.id;
+        if (i.id === state.incidentId) a.setAttribute("aria-current", "true");
+        return a;
+      });
+  const list = div("case-list", ...rows());
+  const disc = (state.index?.discovered || []).filter((c) => c.status !== "investigated");
+  left.replaceChildren(
+    ...[
+    div("panel-head", el("h2", "", "Incidents"), span("count mono", String(state.index?.incidents.length || 0))),
+    el("label", "search", icon("search", 15), input),
+    list,
+    disc.length
+      ? section(
+          "Discovered by the monitor",
+          ...disc.slice(0, 6).map((c) =>
+            div("case discovered", span("org-ico", icon("spark", 16)), span("case-copy", el("strong", "", c.organisation), span("muted", c.title), span("case-meta", chip("ASX notice"), el("time", "mono", date(c.start)))), c.notice?.url ? link(c.notice.url, icon("external", 13)) : null),
+          ),
+        )
+      : div("discover-note", icon("spark", 15), el("small", "", "The monitor reads Australian cyber headlines through Telegraph and adds an incident when the company's own ASX notice confirms it.")),
+    ].filter(Boolean),
+  );
+}
+function docNav() {
   return div(
-    "modes",
-    modeNames.map(([name, url, mark]) => {
-      const a = link(updateUrl(inc.id, url), icon(mark, 16), name);
-      if (route === url) a.setAttribute("aria-current", "page");
+    "doc-nav",
+    el("h2", "", ROUTES[state.route].title),
+    el("p", "muted", state.route === "calibration" ? "How well past forecasts matched what happened." : "Everything on the map is available to agents and enterprise systems."),
+    ...["calibration", "developers"].map((k) => {
+      const a = link(href(k), icon(ROUTES[k].icon, 16), ROUTES[k].title);
+      a.dataset.route = k;
+      if (state.route === k) a.setAttribute("aria-current", "page");
       return a;
     }),
   );
 }
-function organisation(item) {
-  return span("org-icon " + item.icon, icon(item.icon, 21));
-}
-function badge(text, cls = "") {
-  return span(`badge ${cls}`, text);
-}
-function popupSources(sources) {
-  return div("sources", sources.map(source));
-}
-function openBranch(b) {
-  const sc = inc.scenarios[scenario];
-  modal(
-    b.category,
-    div("row", badge(`Order ${b.order}`), badge(b.epistemic, b.invalidation ? "amber" : "teal")),
-    el("h3", "", b.question),
-    el("p", "", b.headline),
-    b.hubs.length
-      ? el(
-          "p",
-          "muted",
-          `Regional context: ${b.hubs.map((h) => seed.hubs[h].state).join(", ")}. Lines group impacts and do not imply a route.`,
-        )
-      : null,
-    el("h3", "", "Evidence"),
-    popupSources([
-      b.source,
-      ...(b.regionalSource && b.regionalSource.key !== b.source.key ? [b.regionalSource] : []),
-    ]),
-    b.invalidation
-      ? div(
-          "item",
-          el("strong", "", `Planning horizon · ${b.horizon}`),
-          el("p", "", b.invalidation),
-          el("small", "", "Event probability unknown. No calibrated estimate for this branch."),
-        )
-      : null,
-    div(
-      "item",
-      el("strong", "", `${sc.days}-day simulation`),
-      el("p", "", sc.assumption),
-      el("p", "muted", sc.invalidation),
-    ),
-    btn(
-      "btn primary",
-      "Inspect Telegraph signals",
-      () => openStream(),
-      icon("signal"),
-      "Inspect Telegraph signals",
-    ),
-  );
-}
-function hubDetails(hub, paths) {
-  modal(
-    hub.name,
-    el("p", "muted", hub.role),
-    el("h3", "", inc.organisation),
-    paths.length
-      ? paths.map((b) =>
-          btn(
-            "item action",
-            b.category,
-            () => openBranch(b),
-            span("", b.category, el("small", "", b.headline)),
-            icon("right"),
-          ),
-        )
-      : el(
-          "p",
-          "",
-          inc.focus === hub.id
-            ? "Map focus for this case. The origin of the incident is unknown."
-            : "No local effect identified in the selected record.",
-        ),
-    el("h3", "", "Published regional reports"),
-    seed.incidents
-      .filter((i) => i.affectedStates.includes(hub.state))
-      .map((i) => link(updateUrl(i.id, "/live"), i.organisation, icon("arrow"))),
-    el("small", "", "National notices without state details are shown separately in the incident list."),
-  );
-}
-function shared() {
-  modal(
-    "Shared dependencies",
-    el("p", "muted", "A shared provider is a reason to check exposure. It is not evidence of a common attack."),
-    seed.sharedInfrastructure.map((d) =>
-      div("item", el("strong", "", d.name), el("p", "", d.category), source(d.source)),
-    ),
-    link("/footprint", "Check my footprint", icon("arrow")),
-  );
-}
-function formatPulseTime(iso) {
-  if (!iso) return "";
-  try {
-    return new Date(iso).toLocaleTimeString("en-AU", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
-  } catch {
-    return "";
-  }
-}
-function pulseBar() {
-  const status = pulseLoading
-    ? ["Syncing", ""]
-    : livePulse?.status === "live"
-      ? ["Live", "teal"]
-      : livePulse?.status === "degraded"
-        ? ["Partial", "amber"]
-        : pulseError
-          ? ["Offline", "amber"]
-          : ["Connecting", ""];
-  const wow = livePulse?.markets?.quotes?.find((q) => q.code === "WOW");
-  const meta = livePulse
-    ? div(
-        "pulse-bar-meta",
-        span("mono", `KEV ${livePulse.summary.kevTotalCount.toLocaleString("en-AU")}`),
-        wow?.priceAud != null
-          ? span("mono", `WOW $${wow.priceAud.toFixed(2)}`)
-          : span("mono", `ASX ${livePulse.summary.asxLiveQuotes}/5`),
-        span(
-          "mono",
-          livePulse.summary.telegraphEpoch
-            ? `Epoch ${livePulse.summary.telegraphEpoch}`
-            : `Miners ${livePulse.summary.activeMiners}/4`,
-        ),
-        span("mono pulse-time", formatPulseTime(livePulse.fetchedAt)),
-      )
-    : div(
-        "pulse-bar-meta",
-        span(
-          "muted",
-          pulseError
-            ? "Live telemetry unavailable. Open to retry."
-            : "Syncing CISA KEV, ASX quotes and Telegraph telemetry…",
-        ),
-      );
-  const card = btn(
-    "pulse-bar",
-    "Open Autonomous Signal Pulse",
-    openPulse,
-    div(
-      "pulse-bar-top",
-      span("pulse-title", span(livePulse?.status === "live" ? "dot pulse-dot" : "dot"), "Autonomous Signal Pulse"),
-      badge(status[0], status[1]),
-    ),
-    meta,
-  );
-  card.id = "pulse-bar";
-  return card;
-}
-function syncPulseBar() {
-  const existing = $("#pulse-bar");
-  if (existing) existing.replaceWith(pulseBar());
-}
-function openPulse() {
-  const refreshBtn = btn(
-    "btn outline",
-    pulseLoading ? "Refreshing telemetry" : "Refresh",
-    () => loadPulse(true),
-    icon("refresh", 15),
-    pulseLoading ? "Refreshing…" : "Refresh",
-  );
-  refreshBtn.disabled = pulseLoading;
-  const kids = [
-    div(
-      "row",
-      span(
-        "pulse-title",
-        badge(
-          livePulse?.status === "live"
-            ? `Live · ${livePulse.summary.liveChannels}/${livePulse.summary.totalChannels} feeds`
-            : livePulse?.status === "degraded"
-              ? `Partial · ${livePulse.summary.liveChannels}/${livePulse.summary.totalChannels} feeds`
-              : pulseError
-                ? "Unavailable"
-                : "Syncing",
-          livePulse?.status === "live" ? "teal" : "amber",
-        ),
-        livePulse?.fetchedAt ? el("small", "mono", formatPulseTime(livePulse.fetchedAt)) : null,
-      ),
-      refreshBtn,
-    ),
-    el(
-      "p",
-      "muted",
-      "Live telemetry from CISA KEV, ASX Markit quotes and the Telegraph devnode. Edge-cached for 5 minutes and exposed via MCP tool cascade_live_pulse.",
-    ),
-  ];
 
-  if (pulseError && !livePulse) {
-    kids.push(el("p", "notice", "Telemetry feed did not respond. Select Refresh to try again."));
-  } else if (!livePulse) {
-    kids.push(el("p", "notice", "Pulling CISA KEV, ASX tickers and Telegraph miner health…"));
-  } else {
-    const t = livePulse.telegraph;
-    kids.push(
-      el("h3", "", "Telegraph protocol & miners"),
-      div(
-        "pulse-grid",
-        div("item", el("small", "", "Current epoch"), span("big mono", t.epoch != null ? `#${t.epoch}` : "N/A")),
-        div("item", el("small", "", "Active miners"), span("big mono", `${t.activeMiners}/${t.totalMiners}`)),
-        div("item", el("small", "", "Next epoch"), span("mono", t.timeUntilNextEpoch || "Unavailable")),
-      ),
-      ...t.miners.map((m) =>
-        div(
-          "item",
-          div(
-            "row",
-            el("strong", "", `${m.slug} (#${m.registrationId})`),
-            badge(m.status, m.status === "active" ? "teal" : "amber"),
-          ),
-          div("row", el("small", "", m.role), el("small", "mono", `${m.latencyMs} ms`)),
-        ),
-      ),
-      el("h3", "", "Core ASX cascade tickers"),
-      ...livePulse.markets.quotes.map((q) =>
-        div(
-          "item",
-          div(
-            "row",
-            el("strong", "", `${q.ticker} · ${q.name}`),
-            span(
-              "mono",
-              q.priceAud != null ? `$${q.priceAud.toFixed(2)} AUD` : "N/A",
-            ),
-          ),
-          div(
-            "row",
-            el("small", "", q.sector),
-            span(
-              "pulse-title",
-              span(
-                q.changePct >= 0 ? "mono teal" : "mono High",
-                `${q.changePct >= 0 ? "+" : ""}${Number(q.changePct).toFixed(2)}%`,
-              ),
-              badge(q.source === "live-asx-markit" ? "ASX" : "Snapshot", q.source === "live-asx-markit" ? "teal" : "amber"),
-            ),
-          ),
-        ),
-      ),
-      el("h3", "", `CISA KEV advisories · ${livePulse.kev.totalCount.toLocaleString("en-AU")} total`),
-      el(
-        "small",
-        "",
-        `Catalog ${livePulse.kev.catalogVersion || "latest"} · ${livePulse.kev.source === "live-cisa-kev" ? "Live CISA feed" : "Fallback snapshot"}`,
-      ),
-      ...livePulse.kev.items.map((v) =>
-        div(
-          "item",
-          div("row", link(v.url, v.cveId, icon("upRight", 14)), badge(v.sociRelevance, "teal")),
-          el("strong", "", `${v.vendor} ${v.product}`),
-          el("p", "", v.name),
-          el("small", "mono", `Added ${v.dateAdded} · Due ${v.dueDate}`),
-        ),
-      ),
-      link("/developers", "Run cascade_live_pulse in Agent console", icon("arrow")),
-    );
-  }
-  modal("Autonomous Signal Pulse", div("pulse-content", ...kids));
+// ---------- right panel ----------
+function renderRight() {
+  const g = current();
+  const r = state.route;
+  let body;
+  if (r === "calibration") body = calibrationDoc();
+  else if (r === "developers") body = developersDoc();
+  else if (!g) body = div("loading", span("spinner"), el("p", "muted", "Loading the cascade…"));
+  else if (state.selected && g.nodes.some((n) => n.id === state.selected))
+    body = nodeInspector(g, state.selected, { onPick: (id) => select(id), onClose: () => select(null) });
+  else if (r === "detonate") body = detonateBrief(g);
+  else if (r === "money") body = moneyBrief(g);
+  else if (r === "footprint") body = footprintBrief(g);
+  else if (r === "replay") body = replayBrief(g);
+  else body = liveBrief(g);
+  right.replaceChildren(body || el("p", "notice", "Nothing to show."));
+  right.scrollTop = 0;
+  sheetTabs();
 }
-async function loadPulse(force = false) {
-  if (pulseLoading) return;
-  pulseLoading = true;
-  syncPulseBar();
-  if ($("dialog").open && $(".pulse-content")) openPulse();
-  try {
-    const url = force ? `/api/live-feed?refresh=${Date.now()}` : "/api/live-feed";
-    const data = await request(url, null, 12000);
-    if (!data?.kev || !data?.markets || !data?.telegraph) throw Error("Invalid live feed");
-    livePulse = data;
-    pulseError = false;
-  } catch {
-    pulseError = true;
-  } finally {
-    pulseLoading = false;
-    syncPulseBar();
-    if ($("dialog").open && $(".pulse-content")) openPulse();
-  }
+function sheetTabs() {
+  const tabs = $("#sheet-tabs");
+  const leftLabel = { detonate: "Disruption", footprint: "Your profile", calibration: "Reports", developers: "Reports" }[state.route] || "Incidents";
+  const rightLabel = state.selected ? "Details" : { money: "Money", footprint: "Routes", detonate: "Result" }[state.route] || "Brief";
+  const tab = (name, label) => {
+    const b = btn("sheet-tab", label, () => {
+      $("#sheet").dataset.tab = name;
+      sheetTabs();
+      sheet.open(sheet.snap === "peek" ? "half" : sheet.snap);
+    }, label);
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String($("#sheet").dataset.tab === name));
+    return b;
+  };
+  tabs.replaceChildren(tab("left", leftLabel), tab("right", rightLabel));
 }
-function openStream() {
-  const receipts = seed.mcpEvidence.mcp_investigations.filter((r) => r.incident_id === inc.id);
-  const latest = reports.get(inc.id);
-  const log = historyLog.filter((x) => x.incidentId === inc.id);
-  const body = div(
-    "stream-content",
-    el(
-      "p",
-      "muted",
-      "Telegraph responses provide context. A market quote or a reachable website cannot confirm an incident.",
-    ),
-    lastRun
-      ? el("small", "", `Monitor last ran ${new Date(lastRun).toLocaleString("en-AU")} · local time`)
-      : null,
-    checkButton(),
-    latest ? report(latest) : null,
-    streamError ? el("p", "notice", "Signal history unavailable. Showing published notices.") : null,
-    ...log
-      .slice(0, 10)
-      .map((r) =>
-        details(
-          `${date(r.at)} · ${r.summary}`,
-          r.previous && el("p", "muted", "Previously: " + r.previous),
-          report(r),
-        ),
-      ),
-    el("h3", "", "Published updates"),
-    ...inc.replaySteps
-      .slice()
-      .reverse()
-      .map((s) => div("item", el("strong", "", s.delta), el("p", "", s.known), source(s.source))),
-    el("h3", "", `Recorded requests · ${receipts.length}`),
-    ...receipts.map((r) => details(r.role, json(r))),
-    link("/calibration#scope", "View all receipts", icon("arrow")),
-  );
-  modal(`${inc.organisation} signals`, body);
-}
-function report(r) {
-  if (r.error) return el("p", "notice", r.error);
+
+function liveBrief(g) {
+  const meta = incidentMeta(g.incidentId) || {};
+  const s = g.stats || cascadeStats(g);
+  const seen = sinceLastVisit(g);
+  const losses = g.nodes.flatMap((n) => (n.money || []).filter((m) => m.sign < 0 && m.low != null && n.depth === 0));
+  const downstream = g.nodes.flatMap((n) => (n.money || []).filter((m) => m.sign < 0 && m.low != null && n.depth > 0));
+  const gains = g.nodes.flatMap((n) => (n.money || []).filter((m) => m.sign > 0 && m.low != null));
   return div(
-    "item",
-    badge(r.evaluation.result, r.evaluation.match ? "teal" : "amber"),
-    el("h3", "", r.question),
-    el("p", "", r.summary),
+    "brief",
+    div("brief-head", span("eyebrow", `${meta.sector || g.seed?.sector || "Incident"} · reported ${date(g.seed?.start || meta.reportedAt, true)}`), el("h1", "", g.seed?.name || meta.organisation), div("row wrap", meta.status ? span(`status ${meta.status}`, el("i"), meta.status) : null, meta.severity ? chip(`${meta.severity} priority`, meta.severity) : null, chip(`v ${g.version}`, "mono"))),
+    meta.summary ? el("p", "summary", meta.summary) : null,
+    div(
+      "stats",
+      stat("Organisations", String(s.organisations), `${s.industries || 0} industries`),
+      stat("Deepest order", String(s.depth), "steps from the origin"),
+      stat("Quantified", String(s.quantified || 0), "amounts with sources"),
+      stat("Verified quotes", String(s.verifiedQuotes ?? 0), "re-read by a second miner"),
+    ),
+    statusBar(g),
+    seen,
+    scenarioPanel(g),
+    losses.length || gains.length || downstream.length
+      ? section(
+          "Follow the money",
+          div("stats three", stat("Origin loss", losses.length ? audM(Math.max(...losses.map((m) => m.high))) : "–", losses[0]?.measure), stat("Downstream", downstream.length ? `${downstream.length} figure${downstream.length > 1 ? "s" : ""}` : "–", downstream[0] ? range(downstream[0]) : null), stat("Displaced demand", gains.length ? audM(Math.max(...gains.map((m) => m.high))) : "–", gains[0]?.estimatedBy ? `estimate by ${gains[0].estimatedBy}` : null)),
+          routeLink("money", icon("money", 14), "Open the money view"),
+        )
+      : null,
+    liveControls(g),
+    section("Strongest evidence", ...topFindings(g).map(findingCard)),
+    openQuestions(g),
+    gapsSection(),
+  );
+}
+function statusBar(g) {
+  const counts = Object.keys(STATUS)
+    .map((k) => [k, g.nodes.filter((n) => n.status === k && n.depth !== 0).length])
+    .filter(([, v]) => v);
+  const total = counts.reduce((a, [, v]) => a + v, 0) || 1;
+  return div(
+    "status-bar",
+    div("bar", ...counts.map(([k, v]) => {
+      const i = el("i", `st-${k}`);
+      i.style.flex = String(v / total);
+      i.title = `${STATUS[k].label}: ${v}`;
+      return i;
+    })),
+    div("bar-legend", ...counts.map(([k, v]) => span(`lg st-${k}`, el("i"), `${v} ${STATUS[k].label.toLowerCase()}`))),
+  );
+}
+function topFindings(g) {
+  const rank = { effect: 0, demand: 1, disclosure: 2, dependency: 3, market: 4, geography: 5, infrastructure: 6 };
+  return g.findings
+    .filter((f) => !["lead", "method"].includes(f.kind))
+    .sort((a, b) => (STATUS[a.status]?.rank ?? 9) - (STATUS[b.status]?.rank ?? 9) || (rank[a.kind] ?? 9) - (rank[b.kind] ?? 9))
+    .slice(0, 6);
+}
+function findingCard(f) {
+  const node = current()?.nodes.find((n) => n.id === f.subject);
+  return btn(
+    "finding action",
+    `Open ${node?.name || "finding"}`,
+    () => node && select(node.id),
+    div("row", badge(f.status), f.publishedAt ? el("time", "mono", date(f.publishedAt, true)) : null),
+    el("p", "", f.statement.length > 220 ? f.statement.slice(0, 218) + "…" : f.statement),
+    f.verification ? verificationLine(f.verification) : null,
+  );
+}
+function openQuestions(g) {
+  const open = g.questions.filter((q) => q.status === "open");
+  if (!open.length) return null;
+  return section(`Open questions · ${open.length}`, ...open.slice(0, 6).map((q) => div("unknown", icon("question", 14), span("", q.text))), open.length > 6 ? el("small", "muted", `${open.length - 6} more in the API`) : null);
+}
+function gapsSection() {
+  const gaps = state.index?.gaps || [];
+  if (!gaps.length) return null;
+  return details("Intelligence Cascade still needs", ...gaps.map((x) => div("gap", el("strong", "", x.capability), el("small", "", x.why), el("small", "muted", `Intent: ${x.intent}`))));
+}
+function sinceLastVisit(g) {
+  const key = `cascade-seen:${g.incidentId}`;
+  const prev = getStorage(key, null);
+  const snap = { version: g.version, at: new Date().toISOString(), nodes: g.nodes.map((n) => [n.id, n.status, n.name]), findings: g.findings.map((f) => f.key) };
+  addEventListener("pagehide", () => save(key, snap), { once: true });
+  if (!prev || prev.version === g.version) {
+    if (!prev) save(key, snap);
+    return prev ? el("p", "since muted", `No change since your last visit (${date(prev.at, true)}).`) : null;
+  }
+  const d = diff({ version: prev.version, nodes: prev.nodes.map(([id, status, name]) => ({ id, status, name })), links: [], findings: prev.findings.map((k) => ({ key: k })) }, g);
+  return section(
+    `Since your last visit · ${date(prev.at, true)}`,
+    d.addedNodes.length ? el("p", "", `${d.addedNodes.length} new: ${d.addedNodes.slice(0, 5).map((id) => g.nodes.find((n) => n.id === id)?.name).join(", ")}`) : null,
+    ...d.statusChanges.slice(0, 5).map((c) => el("p", "", `${c.name}: ${STATUS[c.from]?.label || c.from} → ${STATUS[c.to]?.label || c.to}`)),
+    d.newFindings.length ? el("small", "muted", `${d.newFindings.length} new findings`) : null,
+  );
+}
+
+// Live outlook: confirmed facts never change; scenarios change which unconfirmed consequences are counted.
+function scenarioPanel(g) {
+  const rate = g.findings.find((f) => f.kind === "demand" && /per week|every week/i.test((f.evidence || [])[0]?.quote || "") && f.subject === g.origin);
+  const weekly = rate ? (g.nodes.find((n) => n.id === g.origin)?.money || []).find((m) => m.findingId === rate.id) : null;
+  const H = { best: { weeks: 1, label: "Best case" }, baseline: { weeks: 4, label: "Baseline" }, worst: { weeks: 13, label: "Worst case" } };
+  const keep = scenarioKeep(g);
+  const counted = keep ? g.nodes.filter((n) => keep.has(n.id) && n.depth > 0 && n.kind !== "market" && n.kind !== "provider").length : g.nodes.filter((n) => n.depth > 0 && n.kind !== "market" && n.kind !== "provider").length;
+  const seg = div(
+    "segment",
+    ...Object.entries(H).map(([k, v]) => {
+      const b = btn("seg", v.label, () => {
+        state.scenario = k;
+        applyDim(current());
+        renderRight();
+      }, v.label);
+      b.setAttribute("aria-pressed", String(state.scenario === k));
+      return b;
+    }),
+  );
+  seg.style.setProperty("--i", String(["best", "baseline", "worst"].indexOf(state.scenario)));
+  const h = H[state.scenario];
+  return section(
+    "Scenario outlook",
+    seg,
+    div(
+      "stats two",
+      stat("Consequences counted", String(counted), { best: "confirmed and stated only", baseline: "plus named-source estimates", worst: "plus documented links with unknown effect" }[state.scenario]),
+      weekly ? stat(`Further lost sales, ${h.weeks} wk`, audM(weekly.low * h.weeks), `${audM(weekly.low)} a week × ${h.weeks}`) : stat("Event probability", "Not estimated", "no calibrated model for this incident"),
+    ),
     el(
       "small",
-      "",
-      `${r.provenance.minerSlug} · #${r.provenance.minerRegistrationId} · ${r.provenance.latencyMs} ms`,
+      "muted",
+      weekly
+        ? `Assumption, not a forecast: online services stay down ${h.weeks} more week${h.weeks > 1 ? "s" : ""}. The weekly rate is ${weekly.estimatedBy || "an analyst"}'s estimate (${weekly.evidence?.publisher || "source"}). Recalculate when restoration is announced. Probability not estimated.`
+        : "Scenarios change which unconfirmed consequences are counted. Confirmed facts stay fixed. Probability not estimated.",
     ),
-    el("p", "muted", r.evaluation.note),
-    r.source && source(r.source),
-    details("Answer and verification", json(r)),
-    r.followUp
-      ? details(
-          "Automatic follow-up",
-          el("p", "", r.followUp.question),
-          el("p", "", r.followUp.summary),
-          json(r.followUp),
+  );
+}
+
+// ---------- live investigation over server-sent events ----------
+function liveControls(g) {
+  const meta = incidentMeta(g.incidentId);
+  const calls = g.calls || [];
+  const via = calls.filter((c) => c.routedThroughTelegraph).length;
+  const running = state.live.running;
+  const b = btn("btn primary", running ? "Investigating" : "Investigate now", runLive, icon(running ? "refresh" : "radio", 16), running ? "Investigating…" : "Investigate now through Telegraph", icon("arrow", 15));
+  b.disabled = running || !meta;
+  return section(
+    "Autonomous investigation",
+    el("p", "muted", `${g.stats?.questions ?? g.questions.length} questions, ${calls.length} calls (${via} through Telegraph). Last run ${date(g.generatedAt, true)} ${new Date(g.generatedAt).toLocaleTimeString("en-AU", { hour: "2-digit", minute: "2-digit" })}.`),
+    b,
+    state.live.events.length ? streamFeed() : null,
+    details(`All questions · ${g.questions.length}`, ...g.questions.slice(0, 60).map((q) => questionRow(q, new Map(calls.map((c) => [c.id, c]))))),
+  );
+}
+function streamFeed() {
+  return div(
+    "stream",
+    ...state.live.events
+      .slice(-40)
+      .reverse()
+      .map((e) => div(`ev ev-${e.type}`, span("mono", new Date(e.at).toLocaleTimeString("en-AU", { hour: "2-digit", minute: "2-digit", second: "2-digit" })), span("", e.text))),
+  );
+}
+function runLive() {
+  if (state.live.running || !state.incidentId) return;
+  const id = state.incidentId;
+  state.live = { running: true, events: [], source: null };
+  const working = { ...state.cascade, nodes: [...state.cascade.nodes.filter((n) => n.depth === 0)], links: [], findings: [], questions: [], calls: [] };
+  let timer = null;
+  const repaint = () => {
+    if (timer) return;
+    timer = setTimeout(() => {
+      timer = null;
+      if (state.incidentId !== id) return;
+      working.stats = cascadeStats(working);
+      state.cascade = working;
+      paint({ fit: false });
+      if (!state.selected) renderRight();
+    }, 260);
+  };
+  const log = (type, text) => {
+    state.live.events.push({ type, at: new Date().toISOString(), text });
+    const feed = right.querySelector(".stream");
+    if (feed) feed.replaceWith(streamFeed());
+  };
+  renderRight();
+  const es = new EventSource(`/api/cascade?id=${encodeURIComponent(id)}&live=1`);
+  state.live.source = es;
+  es.addEventListener("hello", (m) => log("hello", `Connected. Transport: ${JSON.parse(m.data).transport}`));
+  es.addEventListener("question", (m) => {
+    const { question } = JSON.parse(m.data);
+    working.questions.push(question);
+    log("question", question.text);
+    stage.pulseNode(question.about);
+  });
+  es.addEventListener("call", (m) => {
+    const { call } = JSON.parse(m.data);
+    working.calls.push(call);
+    log("call", `${call.miner?.slug || call.provider} · ${call.routedThroughTelegraph ? "Telegraph" : call.transport} · ${call.latencyMs} ms${call.ok ? "" : " · " + call.error}`);
+  });
+  es.addEventListener("node", (m) => {
+    const { node } = JSON.parse(m.data);
+    if (!working.nodes.some((n) => n.id === node.id)) working.nodes.push({ ...node, depth: node.depth ?? 1 });
+    repaint();
+  });
+  es.addEventListener("node-update", (m) => {
+    const { node } = JSON.parse(m.data);
+    const i = working.nodes.findIndex((n) => n.id === node.id);
+    if (i >= 0) working.nodes[i] = { ...working.nodes[i], ...node, depth: working.nodes[i].depth };
+    repaint();
+  });
+  es.addEventListener("link", (m) => {
+    const { link: l } = JSON.parse(m.data);
+    working.links.push(l);
+    const target = working.nodes.find((n) => n.id === l.to);
+    const from = working.nodes.find((n) => n.id === l.from);
+    if (target && from && (target.depth == null || target.depth > (from.depth ?? 0) + 1 || target.depth === 1)) target.depth = Math.min(target.depth ?? 99, (from.depth ?? 0) + 1);
+    repaint();
+  });
+  es.addEventListener("finding", (m) => {
+    const { finding } = JSON.parse(m.data);
+    working.findings.push(finding);
+    if (finding.kind !== "lead") log("finding", finding.statement.slice(0, 140));
+  });
+  es.addEventListener("result", (m) => {
+    const { graph, change } = JSON.parse(m.data);
+    es.close();
+    cache.set(id, graph);
+    state.live.running = false;
+    if (state.incidentId === id) {
+      state.cascade = graph;
+      paint({ fit: true, reveal: false });
+      renderRight();
+      const added = change?.addedNodes?.length || 0;
+      toast(change?.first ? `Investigation complete: ${graph.stats.nodes} nodes` : `Investigation complete. ${added} new, ${change?.statusChanges?.length || 0} changed, ${change?.newFindings?.length || 0} new findings.`);
+    }
+  });
+  es.onerror = () => {
+    es.close();
+    if (state.live.running) {
+      state.live.running = false;
+      log("error", "The stream closed. The last saved cascade is shown.");
+      state.cascade = cache.get(id) || state.cascade;
+      paint({ fit: false });
+      renderRight();
+    }
+  };
+}
+
+// ---------- replay ----------
+function replayBrief(g) {
+  const meta = incidentMeta(g.incidentId) || {};
+  const steps = (meta.replaySteps || []).filter((s) => !state.asOf || s.at <= state.asOf);
+  const ledger = (seed.calibration?.ledger || []).filter((r) => r.incidentId === g.incidentId && (!state.asOf || r.issuedAt <= state.asOf));
+  const lastIssue = ledger.at(-1)?.issuedAt;
+  const s = g.stats || cascadeStats(g);
+  return div(
+    "brief",
+    div("brief-head", span("eyebrow", "Replay"), el("h1", "", g.seed?.name || meta.organisation), el("p", "muted", state.asOf ? `What was published by ${date(state.asOf, true)}. Nothing later is used.` : "Drag the timeline to see what was known on each day.")),
+    div("stats", stat("Organisations", String(s.organisations)), stat("Deepest order", String(s.depth)), stat("Findings", String(s.findings)), stat("Quantified", String(s.quantified))),
+    section("Published notices", ...steps.slice().reverse().map((x) => div("finding", div("row", el("strong", "", x.delta), el("time", "mono", date(x.at, true))), el("p", "", x.known), x.predicted ? el("p", "muted", `Outlook then: ${x.predicted}`) : null, source(x.source)))),
+    ledger.length
+      ? section(
+          `Regional forecast at ${date(lastIssue, true)}`,
+          div("table", ...ledger.filter((r) => r.issuedAt === lastIssue).map((r) => div("trow", span("", r.region), span("mono", `${Math.round(r.probability * 100)}%`), span("muted", r.outcome == null ? "Pending" : r.outcome ? "Gap reported" : "No gap")))),
+          el("small", "muted", "Share of earlier state bulletins reporting gaps, through that day. Scored on the next full bulletin."),
         )
       : null,
   );
 }
-function checkButton() {
-  const action = btn(
-    "btn primary",
-    currentCheck ? "Checking Telegraph" : "Check on Telegraph",
-    async () => {
-      if (currentCheck) return;
-      const id = inc.id;
-      currentCheck = id;
-      openStream();
-      try {
-        const data = await request("/api/investigate", { incidentId: id, follow: true }, 36000);
-        if (data.incidentId !== id || !data.evaluation || !data.provenance) throw Error();
-        reports.set(id, data);
-      } catch {
-        reports.set(id, { error: "No usable response. Try the check again or review the source notices." });
-      } finally {
-        currentCheck = null;
-        if ($("dialog").open && $(".stream-content")) openStream();
-        else toast("Telegraph check finished. See Signal stream.");
-      }
-    },
-    icon(currentCheck ? "refresh" : "radio"),
-    currentCheck ? "Checking Telegraph…" : "Check on Telegraph",
-    icon("arrow", 16),
-  );
-  action.disabled = !!currentCheck;
-  return action;
+function timelineDates(g) {
+  const start = g?.seed?.start;
+  if (!start) return null;
+  const end = new Date().toISOString().slice(0, 10);
+  const ticks = [...new Set((g.findings || []).map((f) => f.publishedAt).filter((d) => d && d >= start && d <= end))].sort();
+  return { start, end, ticks };
 }
-function ticker() {
-  const foot = $("#ticker");
-  if (route === "/replay") {
-    foot.replaceChildren(
-      span("muted", icon("replay"), "Replay · Only notices up to the selected date are shown."),
-    );
-    return;
-  }
-  const newItems = historyLog.filter((x) => x.incidentId === inc.id && x.evaluation.match);
-  const latest = newItems
-    .filter((x) => x.source.at >= inc.updatedAt)
-    .sort((a, b) => b.source.at.localeCompare(a.source.at))[0];
-  const label = latest
-    ? `${inc.organisation} · ${latest.summary}${latest.followUp?.evaluation.match ? " · " + latest.followUp.summary : ""}`
-    : inc.whatChanged.deltaSummary;
-  const updated = latest?.source.at || inc.updatedAt;
-  foot.replaceChildren(
-    btn(
-      "signal-trigger",
-      "Signal stream",
-      openStream,
-      icon("pulse", 21),
-      "Signal stream",
-      previousVisit && newItems.some((x) => x.at > previousVisit) ? badge("New", "teal") : null,
-    ),
-    btn(
-      "ticker-line",
-      "Read latest update",
-      openStream,
-      el("time", "mono", date(updated)),
-      span("", label),
-      icon("right", 16),
-    ),
-    link("/calibration#scope", icon("shield", 17), `${seed.mcpEvidence.mcp_investigations.length} receipts`),
+function renderTimeline() {
+  const g = state.cascade;
+  const show = ["live", "replay", "money", "footprint"].includes(state.route) && g;
+  timeline.hidden = !show;
+  if (state.route === "detonate" && state.detonate.result?.nodes.some((n) => n.exposedFromDay)) return detonateTimeline();
+  if (!show) return timeline.replaceChildren();
+  const t = timelineDates(g);
+  if (!t) return timeline.replaceChildren();
+  const span0 = Date.parse(t.start),
+    total = Math.max(1, Date.parse(t.end) - span0);
+  const days = Math.round(total / 86400e3);
+  const value = state.asOf ? Math.round((Date.parse(state.asOf) - span0) / 86400e3) : days;
+  const range = el("input");
+  range.type = "range";
+  range.min = "0";
+  range.max = String(days);
+  range.value = String(value);
+  range.setAttribute("aria-label", "Cascade as of date");
+  const at = (v) => new Date(span0 + v * 86400e3).toISOString().slice(0, 10);
+  range.setAttribute("aria-valuetext", date(at(value), true));
+  const label = el("output", "mono", state.asOf ? date(state.asOf, true) : "Now");
+  const setDay = (v, { fit = false } = {}) => {
+    state.asOf = v >= days ? null : at(v);
+    label.textContent = state.asOf ? date(state.asOf, true) : "Now";
+    range.value = String(v);
+    range.setAttribute("aria-valuetext", label.textContent);
+    if (state.route === "live" && state.asOf) {
+      history.replaceState(null, "", href("replay"));
+      state.route = "replay";
+      topbar();
+    }
+    paint({ fit, reveal: false });
+    renderRight();
+  };
+  range.oninput = () => {
+    stopPlay();
+    setDay(+range.value);
+  };
+  const play = btn("tool icon-only play", state.playing ? "Pause replay" : "Play replay", () => {
+    if (state.playing) return stopPlay();
+    let v = +range.value >= days ? 0 : +range.value;
+    play.replaceChildren(icon("pause", 14));
+    state.playing = setInterval(() => {
+      v += 1;
+      setDay(v);
+      if (v >= days) stopPlay();
+    }, reduced() ? 400 : 700);
+  }, icon(state.playing ? "pause" : "play", 14));
+  const ticks = div(
+    "ticks",
+    ...t.ticks.map((d) => {
+      const i = el("i");
+      i.style.left = `${((Date.parse(d) - span0) / total) * 100}%`;
+      i.title = date(d, true);
+      return i;
+    }),
+  );
+  timeline.replaceChildren(
+    ...[
+      play,
+      div("track", ticks, range, div("track-labels mono", span("", date(t.start, true)), span("", "Today"))),
+      label,
+      state.asOf ? btn("tool", "Return to live", () => { stopPlay(); state.asOf = null; go("live"); }, icon("radio", 14), span("", "Live")) : null,
+    ].filter(Boolean),
   );
 }
-async function loadStream() {
-  try {
-    const data = await request("/api/signals", null, 14000);
-    if (
-      !Array.isArray(data.events) ||
-      !data.events.every(
-        (r) =>
-          typeof r?.at === "string" &&
-          typeof r.summary === "string" &&
-          r.evaluation &&
-          r.provenance &&
-          typeof r.source?.at === "string" &&
-          /^https:\/\//.test(r.source.url),
-      )
-    )
-      throw Error();
-    const initial = !lastRun;
-    historyLog = data.events;
-    streamError = false;
-    lastRun = data.lastRun;
-    const regional = data.regionalCase;
-    if (
-      regional?.id === seed.incidents[0].id &&
-      regional.regionalUpdate?.version &&
-      regional.regionalUpdate.version !== seed.incidents[0].regionalUpdate?.version &&
-      regional.branches?.length === 3 &&
-      regional.sources.every((s) => s.url.startsWith("https://www.woolworthsgroup.com.au/"))
-    ) {
-      seed.incidents[0] = regional;
-      if (route === "/live" && inc.id === regional.id) {
-        inc = regional;
-        drawList();
-        center();
-        inspector();
-      }
-    }
-    if (route === "/calibration" && data.calibration?.ledger?.length > seed.calibration.ledger.length) {
-      seed.calibration = data.calibration;
-      root.replaceChildren();
-      renderPage({ root, seed, inc, route });
-    }
-    if (
-      initial &&
-      $(".stream-content") &&
-      $("dialog").open &&
-      !$(".stream-content details[open]") &&
-      !currentCheck
-    )
-      openStream();
-    if (data.epoch && Number.isInteger(data.epoch) && $("#connection")) {
-      $("#connection").replaceChildren(span("dot"), "Telegraph", span("mono", `Epoch ${data.epoch}`));
-    }
-  } catch {
-    streamError = true;
-    if ($("#connection")) $("#connection").textContent = "Monitor unavailable · Saved notices";
-  }
-  ticker();
+function stopPlay() {
+  clearInterval(state.playing);
+  state.playing = null;
+  const p = timeline.querySelector(".play");
+  if (p) p.replaceChildren(icon("play", 14));
 }
 
-function pick(item) {
-  if (inc === item) {
-    document.body.classList.remove("choosing");
-    return;
+// ---------- detonate ----------
+async function detonateControls() {
+  if (!state.detonate.targets) {
+    left.replaceChildren(div("loading", span("spinner")));
+    try {
+      state.detonate.targets = await request("/api/detonate", null, 12000);
+    } catch {
+      return left.replaceChildren(el("p", "notice", "Detonate is unavailable. Retry shortly."));
+    }
   }
-  inc = item;
-  tab = "Overview";
-  scenario = "baseline";
-  history.replaceState(null, "", updateUrl(inc.id));
-  $("dialog").close();
-  document.body.classList.remove("choosing");
-  for (const b of document.querySelectorAll(".case")) b.ariaPressed = String(b.dataset.id === item.id);
-  center();
-  inspector();
-  ticker();
-  updateLinks();
-}
-function updateLinks() {
-  for (const a of document.querySelectorAll(".nav-menu a,#profile")) {
-    const url = new URL(a.href);
-    url.searchParams.set("id", inc.id);
-    a.href = url;
+  const t = state.detonate.targets;
+  const d = state.detonate;
+  if (!d.target) d.target = t.targets[0]?.id;
+  const groups = { provider: "Shared providers (seen in public DNS)", organisation: "Organisations (documented dependants)", infrastructure: "Physical infrastructure" };
+  const select = el("select");
+  select.setAttribute("aria-label", "Disruption target");
+  for (const [kind, label] of Object.entries(groups)) {
+    const og = el("optgroup");
+    og.label = label;
+    for (const x of t.targets.filter((x) => x.kind === kind)) {
+      const o = el("option", "", `${x.name}${x.organisations ? ` · ${x.organisations} organisations` : ""}${x.evidence ? "" : " · no evidence yet"}`);
+      o.value = x.id;
+      og.append(o);
+    }
+    select.append(og);
   }
-}
-function drawList() {
-  const list = $(".incident-list");
-  const items = seed.incidents.filter(
-    (item) =>
-      [item.organisation, item.title, item.sector, item.status, item.asxTicker, ...item.affectedStates]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.toLowerCase().trim()) &&
-      (filter === "All" || filter === item.severity),
-  );
-  $(".count").textContent = items.length;
-  list.replaceChildren(
-    ...items.map((item) => {
-      const b = btn(
-        "case",
-        `${item.organisation}: ${item.title}, ${item.severity} priority`,
-        () => pick(item),
-        organisation(item),
-        span(
-          "case-copy",
-          el("strong", "", item.organisation),
-          span("case-sub", item.title),
-          span(
-            "case-meta",
-            span("status " + item.status, el("i"), item.status),
-            el("time", "", date(item.updatedAt)),
-          ),
-        ),
-        span(`bars ${item.severity}`, el("i"), el("i"), el("i")),
-      );
-      b.title = `${item.severity} monitoring priority`;
-      b.dataset.id = item.id;
-      b.ariaPressed = String(inc.id === item.id);
+  select.value = d.target;
+  select.onchange = () => {
+    d.target = select.value;
+    runDetonate();
+  };
+  const seg = (items, key, label) => {
+    const s = div("segment", ...items.map(([v, text], i) => {
+      const b = btn("seg", text, () => {
+        d[key] = v;
+        s.style.setProperty("--i", String(i));
+        for (const x of s.children) x.setAttribute("aria-pressed", String(x === b));
+        runDetonate();
+      }, text);
+      b.setAttribute("aria-pressed", String(d[key] === v));
       return b;
-    }),
+    }));
+    s.setAttribute("aria-label", label);
+    s.style.setProperty("--i", String(items.findIndex(([v]) => v === d[key])));
+    return s;
+  };
+  const contract = el("textarea");
+  contract.rows = 3;
+  contract.maxLength = 2000;
+  contract.placeholder = "Optional: paste your service terms (fee, service credits, caps, termination) to see what is owed at each length.";
+  contract.value = d.contract;
+  contract.setAttribute("aria-label", "Contract terms");
+  contract.onchange = () => (d.contract = contract.value);
+  left.replaceChildren(
+    div("panel-head", el("h2", "", "Detonate"), badge("simulated", "Simulation")),
+    el("p", "muted", "Simulate a hypothetical disruption. Dependants come from evidence; timing comes from how real cascades unfolded. Simulations never change incident records."),
+    el("label", "field", span("", "What fails"), select),
+    el("div", "field", span("", "For how long"), seg([[24, "24 hours"], [168, "7 days"], [720, "30 days"]], "hours", "Duration")),
+    el("div", "field", span("", "Scenario"), seg([["best", "Best"], ["baseline", "Baseline"], ["worst", "Worst"]], "scenario", "Scenario")),
+    el("label", "field", span("", "Your contract (optional)"), contract),
+    btn("btn primary", "Run simulation", runDetonate, icon("bolt", 16), "Run simulation", icon("arrow", 15)),
   );
-  if (!items.length)
-    list.append(
-      div(
-        "notice",
-        "No incidents match.",
-        btn("btn outline", "Reset filters", () => {
-          query = "";
-          filter = "All";
-          $(".search input").value = "";
-          $(".filter").ariaPressed = "false";
-          drawList();
-        }),
-      ),
-    );
+  if (!d.result) runDetonate();
 }
-function sidebar() {
+let detSeq = 0;
+async function runDetonate() {
+  const d = state.detonate;
+  const n = ++detSeq;
+  right.setAttribute("aria-busy", "true");
+  try {
+    const { result } = await request("/api/detonate", { target: d.target, durationHours: d.hours, scenario: d.scenario, contract: d.contract || "" }, 60000);
+    if (n !== detSeq) return;
+    d.result = { ...result, incidentId: "sim:" + result.target.id, seed: { name: result.target.name } };
+    d.day = result.nodes.some((x) => x.exposedFromDay) ? result.horizonDays : null;
+    state.selected = null;
+    paint();
+    renderRight();
+    renderTimeline();
+  } catch {
+    if (n === detSeq) toast("Simulation failed. Try again.");
+  } finally {
+    right.removeAttribute("aria-busy");
+  }
+}
+function detonateTimeline() {
+  const d = state.detonate;
+  const max = Math.max(d.result.horizonDays, ...d.result.nodes.map((n) => n.exposedFromDay || 0));
+  const r = el("input");
+  r.type = "range";
+  r.min = "0";
+  r.max = String(Math.min(30, max));
+  r.value = String(d.day ?? d.result.horizonDays);
+  r.setAttribute("aria-label", "Day of the simulated disruption");
+  const out = el("output", "mono", `Day ${r.value}`);
+  r.oninput = () => {
+    d.day = +r.value;
+    out.textContent = `Day ${r.value}`;
+    applyDim(d.result);
+  };
+  timeline.hidden = false;
+  timeline.replaceChildren(span("tl-label", icon("bolt", 14), "Simulated day"), div("track", r), out);
+}
+function detonateBrief(g) {
+  const d = state.detonate;
+  const s = g.stats || {};
+  const exposed = g.nodes.filter((n) => n.depth > 0 && n.status === "simulated");
+  const later = g.nodes.filter((n) => n.depth > 0 && n.status !== "simulated");
+  return div(
+    "brief sim",
+    div("brief-head", span("eyebrow", `Simulation · ${{ 24: "24 hours", 168: "7 days", 720: "30 days" }[d.hours]} · ${g.scenarioLabel}`), el("h1", "", g.target.name), el("p", "muted", "Hypothetical. Not a forecast and not a real incident.")),
+    div("stats three", stat("Exposed", String(s.exposed ?? exposed.length), `within ${g.horizonDays} day${g.horizonDays > 1 ? "s" : ""}`), stat("Later or unclear", String(s.pending ?? later.length)), stat("Deepest order", String(s.depth ?? 0))),
+    exposed.length ? section("Exposed in this scenario", ...exposed.slice(0, 14).map((n) => btn("finding action", `Open ${n.name}`, () => select(n.id), div("row", el("strong", "", n.name), n.exposedFromDay ? chip(`from day ${n.exposedFromDay}`, "mono") : null), el("small", "muted", n.relation || (n.services || []).map((x) => x.service).join(", ") || "")))) : null,
+    later.length ? section("Not exposed at this horizon", ...later.slice(0, 10).map((n) => div("unknown", icon("clock", 14), span("", `${n.name}${n.exposedFromDay ? ` · expected around day ${n.exposedFromDay}` : n.assumed ? " · reliance assumed only in the worst case" : " · no reliance seen"}`)))) : null,
+    section("Assumptions", ...g.assumptions.map((a) => el("p", "assume", a))),
+    g.wouldChange?.length ? details("What would change this", ...g.wouldChange.map((x) => el("p", "", x))) : null,
+    g.openQuestions?.length ? section("Unknowns", ...g.openQuestions.map((x) => div("unknown", icon("question", 14), span("", x)))) : null,
+    g.contract ? section("Your contract", el("p", "", g.contract.summary), ...(g.contract.totals || []).map((t) => div("trow", span("", t.length), span("mono", (t.owed || []).map((o) => `${o.currency || ""} ${o.amount ?? ""}`).join(", ") || "–"), span("muted", (t.can_terminate || []).length ? "termination right" : ""))), g.contract.reporting ? el("small", "muted", g.contract.reporting) : null) : null,
+    details(`Calls · ${g.calls.length}`, ...g.calls.map(callCard)),
+  );
+}
+
+// ---------- money ----------
+function moneyBrief(g) {
+  return div(
+    "brief",
+    div("brief-head", span("eyebrow", "Follow the money"), el("h1", "", g.seed?.name), el("p", "muted", "Losses, displaced demand and investor reaction across the cascade, each with its source and basis.")),
+    moneyLedger(g, (id) => select(id)),
+  );
+}
+
+// ---------- footprint ----------
+function footprintForm() {
+  const f = state.footprint.input;
+  const field = (key, label, placeholder, list = false) => {
+    const i = el("input");
+    i.type = "text";
+    i.placeholder = placeholder;
+    i.value = list ? (f[key] || []).join(", ") : f[key] || "";
+    i.maxLength = list ? 400 : 120;
+    i.setAttribute("aria-label", label);
+    i.onchange = () => {
+      f[key] = list ? i.value.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 20) : i.value.trim();
+      save("cascade-footprint-v3", f);
+    };
+    return el("label", "field", span("", label), i);
+  };
+  const states = div("chips", ...["NSW", "VIC", "QLD", "WA", "SA", "TAS", "ACT", "NT"].map((s) => {
+    const b = btn("chip toggle", s, () => {
+      f.states = f.states.includes(s) ? f.states.filter((x) => x !== s) : [...f.states, s];
+      b.setAttribute("aria-pressed", String(f.states.includes(s)));
+      save("cascade-footprint-v3", f);
+    }, s);
+    b.setAttribute("aria-pressed", String(f.states.includes(s)));
+    return b;
+  }));
+  left.replaceChildren(
+    div("panel-head", el("h2", "", "My footprint")),
+    el("p", "muted", "Describe your operations. Cascade finds every route by which a cascade could reach you, including through organisations you have never dealt with."),
+    field("orgName", "Organisation", "Your organisation (stays on this device)"),
+    field("domain", "Website domain", "example.com.au"),
+    field("suppliers", "Suppliers and providers", "Comma separated, e.g. Telstra, Inghams", true),
+    field("customers", "Major customers", "Comma separated, e.g. Coles", true),
+    el("div", "field", span("", "Where you operate"), states),
+    field("industries", "Industries", "e.g. Food, Beverage & Tobacco", true),
+    btn("btn primary", "Find my exposure", runFootprint, icon("target", 16), "Find my exposure", icon("arrow", 15)),
+    el("small", "muted", "Only the domain and names are sent to the exposure service. The organisation name stays in this browser."),
+  );
+}
+async function runFootprint() {
+  const f = state.footprint.input;
+  right.replaceChildren(div("loading", span("spinner"), el("p", "muted", "Tracing routes through every cascade…")));
+  sheet.open("half");
+  $("#sheet").dataset.tab = "right";
+  try {
+    const { orgName, ...rest } = f;
+    const r = await request("/api/footprint", { ...rest, orgName: "Your organisation" }, 45000);
+    r.self.name = orgName || "Your organisation";
+    state.footprint.result = r;
+    state.footprint.route = r.routes.find((x) => x.via) || null;
+    if (state.footprint.route && state.footprint.route.incidentId !== state.incidentId) await openIncident(state.footprint.route.incidentId);
+    paint();
+    renderRight();
+    if (state.footprint.route) stage.select("you");
+  } catch {
+    right.replaceChildren(el("p", "notice", "The exposure check failed. Try again."));
+  }
+}
+function footprintBrief(g) {
+  const r = state.footprint.result;
+  if (!r) return div("brief", div("brief-head", span("eyebrow", "My footprint"), el("h1", "", "How could this reach you?")), el("p", "muted", "Fill in your profile and select Find my exposure. Routes appear here and on the map."), liveBrief(g));
+  const pick = async (x) => {
+    state.footprint.route = x;
+    if (x.incidentId !== state.incidentId) await openIncident(x.incidentId);
+    paint();
+    renderRight();
+    if (x.via) stage.select("you");
+  };
+  return div(
+    "brief",
+    div("brief-head", span("eyebrow", "My footprint"), el("h1", "", r.self.name), el("p", "muted", r.note)),
+    div("stats three", stat("Direct routes", String(r.direct), "named suppliers or customers"), stat("Indirect routes", String(r.indirect), "shared providers, regions, industries"), stat("Your providers", String(r.self.providers?.length || 0), (r.self.providers || []).slice(0, 3).join(", ") || "add a domain")),
+    section(
+      "Routes",
+      ...(r.routes.length
+        ? r.routes.slice(0, 30).map((x) => {
+            const b = btn("route action", `Show route via ${x.viaName || x.route}`, () => pick(x), div("row", chip(x.route), badge(x.status), span("muted mono", x.origin)), el("p", "", x.statement));
+            if (state.footprint.route === x) b.setAttribute("aria-current", "true");
+            return b;
+          })
+        : [el("p", "muted", "No route found. Add suppliers, customers or a domain.")]),
+    ),
+  );
+}
+
+// ---------- calibration & developers ----------
+function calibrationDoc() {
+  const { metrics = {}, ledger = [] } = seed.calibration || {};
+  return div(
+    "doc",
+    div("brief-head", span("eyebrow", "Evaluation"), el("h1", "", "Forecast scores"), el("p", "muted", "Each forecast keeps its issue date, inputs and outcome. Unresolved forecasts stay open and are not scored.")),
+    div("stats", stat("Mean Brier score", metrics.brierScore != null ? metrics.brierScore.toFixed(4) : "–", "lower is better; 0.25 = coin flip"), stat("Skill vs 50%", metrics.brierSkillScore != null ? metrics.brierSkillScore.toFixed(3) : "–"), stat("Resolved", String(metrics.resolvedCount ?? 0)), stat("Unresolved", String(metrics.unresolvedCount ?? 0))),
+    section("What is forecast", el("p", "", "Whether each state reports grocery gaps in the next Woolworths state bulletin. The estimate is the share of earlier bulletins reporting gaps there, through the issue day. A later bulletin settles it."), el("small", "muted", "This is a retrospective frequency model for one incident, not a miner's track record. Detonate lags are reference observations and are not scored.")),
+    section(
+      "Ledger",
+      div(
+        "table ledger-table",
+        div("trow th", span("", "Issued"), span("", "Region"), span("", "Estimate"), span("", "Outcome"), span("", "Error²")),
+        ...ledger.map((r) => div("trow", el("time", "mono", date(r.issuedAt)), span("", r.region), span("mono", `${Math.round(r.probability * 100)}%`), span(r.outcome == null ? "muted" : "", r.outcome == null ? "Open" : r.outcome ? "Gap" : "No gap"), span("mono", r.outcome == null ? "–" : ((r.probability - r.outcome) ** 2).toFixed(3)))),
+      ),
+    ),
+  );
+}
+function developersDoc() {
+  const base = location.origin;
+  const examples = [
+    ["List incidents and versions", `curl -s ${base}/api/cascade`],
+    ["A cascade as of a date", `curl -s "${base}/api/cascade?id=au-woolworths-dc&as_of=2026-12-15"`],
+    ["Trace the chain to a node", `curl -s "${base}/api/cascade?id=au-woolworths-dc&trace=org:inghams"`],
+    ["Run the investigation, streamed", `curl -N "${base}/api/cascade?id=au-woolworths-dc&live=1"`],
+    ["Detonate", `curl -s ${base}/api/detonate -H 'content-type: application/json' -d '{"target":"Telstra","durationHours":168,"scenario":"worst"}'`],
+    ["My footprint", `curl -s ${base}/api/footprint -H 'content-type: application/json' -d '{"domain":"example.com.au","suppliers":["Inghams"],"states":["QLD"]}'`],
+    ["MCP tools", `curl -s ${base}/api/mcp -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`],
+  ];
+  const out = div("console-out");
+  const caps = state.index?.capabilities || [];
+  return div(
+    "doc",
+    div("brief-head", span("eyebrow", "Humans and agents get the same intelligence"), el("h1", "", "Developers"), el("p", "muted", "REST, server-sent events, MCP and signed webhooks. Everything the map shows comes from these endpoints.")),
+    section("Try it", ...examples.map(([t, c]) => div("example", el("strong", "", t), el("pre", "", c)))),
+    section(
+      "Run an MCP call here",
+      btn("btn outline", "cascade_get_cascade", async () => {
+        out.replaceChildren(span("spinner"));
+        try {
+          const r = await request("/api/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "cascade_get_cascade", arguments: { incidentId: state.incidentId || "au-woolworths-dc" } } }, 20000);
+          out.replaceChildren(json(JSON.parse(r.result.content[0].text).stats));
+        } catch {
+          out.replaceChildren(el("p", "notice", "No response."));
+        }
+      }, icon("command", 15), "Call cascade_get_cascade"),
+      out,
+      el("small", "muted", 'MCP client config: {"mcpServers":{"telegraph-cascade":{"url":"' + base + '/api/mcp"}}}'),
+    ),
+    section("Webhooks", el("p", "", "Each scheduled cycle sends a cascade.changed event listing what changed per incident (new organisations, status changes, new findings) to CASCADE_WEBHOOK_URL."), el("pre", "", "X-Cascade-Signature-256: sha256=HMAC_SHA256(CASCADE_WEBHOOK_SECRET, raw body)")),
+    caps.length ? section("Telegraph miners in this product", ...caps.map((m) => div("cap", div("row", el("strong", "", m.name), chip(`#${m.id}`, "mono")), el("small", "", m.role), el("small", "muted", `${m.intent} · built by ${m.builder}`), m.docs ? link(m.docs, icon("external", 13), "Source") : null))) : null,
+    gapsSection(),
+  );
+}
+
+// ---------- command palette ----------
+function palette() {
+  const d = $("#palette");
   const input = el("input");
   input.type = "search";
-  input.placeholder = "Search incidents";
-  input.setAttribute("aria-label", "Search incidents");
-  input.maxLength = 70;
-  input.oninput = () => {
-    query = input.value;
-    drawList();
+  input.placeholder = "Search organisations, incidents and actions";
+  input.setAttribute("aria-label", "Search");
+  const list = div("pal-list");
+  const g = current();
+  const items = () => {
+    const q = input.value.toLowerCase().trim();
+    const acts = [
+      ...Object.entries(ROUTES).map(([k, r]) => ({ label: `Go to ${r.title}`, hint: "View", run: () => go(k) })),
+      { label: stage.layout === "geo" ? "Arrange by order (rings)" : "Arrange by location (map)", hint: "Layout", run: () => (stage.setLayout(stage.layout === "geo" ? "rings" : "geo"), mapUi()) },
+      { label: "Investigate now through Telegraph", hint: "Action", run: () => (state.route === "live" ? runLive() : go("live")) },
+    ];
+    const nodes = (g?.nodes || []).map((n) => ({ label: n.name, hint: `${KINDS[n.kind] || n.kind} · ${n.depth === 0 ? "origin" : n.depth != null ? "order " + n.depth : "provider"} · ${n.status}`, run: () => select(n.id) }));
+    const incs = (state.index?.incidents || []).map((i) => ({ label: i.organisation, hint: `Incident · ${i.title}`, run: () => go("live", { id: i.id }) }));
+    return [...nodes, ...incs, ...acts].filter((x) => !q || `${x.label} ${x.hint}`.toLowerCase().includes(q)).slice(0, 12);
   };
-  const filters = tool("filter", "Filter by priority", () =>
-    modal(
-      "Monitoring priority",
-      el(
-        "p",
-        "muted",
-        "Desk priority reflects operational impact and follow-up needs. It is not an official rating.",
-      ),
-      ["All", "High", "Medium", "Low"].map((name) =>
-        btn(
-          "item action",
-          name,
-          () => {
-            filter = name;
-            filters.ariaPressed = String(filter !== "All");
-            drawList();
-            $("dialog").close();
-          },
-          name,
-          filter === name ? icon("check") : null,
-        ),
-      ),
-    ),
-  );
-  filters.classList.add("filter");
-  const conn = div("connection", icon("layers"), "Telegraph", span("mono", "Snapshot"));
-  conn.id = "connection";
-  const list = div("incident-list");
-  list.setAttribute("aria-label", "Tracked incidents");
-  list.setAttribute("role", "group");
-  return el(
-    "aside",
-    "sidebar",
-    div(
-      "side-head",
-      el("h2", "", "Incidents"),
-      span("count mono", seed.incidents.length),
-      filters,
-      btn("mobile square", "Close incidents", () => document.body.classList.remove("choosing"), icon("x")),
-    ),
-    el("label", "search", icon("search", 17), input, el("kbd", "", "/")),
-    list,
-    conn,
-  );
-}
-function center() {
-  const stage = atlas({
-    hubs: seed.hubs,
-    focus: inc.focus,
-    branches: inc.branches,
-    select: openBranch,
-    onHub: hubDetails,
-  });
-  stage.prepend(
-    div("map-heading", el("h1", "", "Impact map"), span("map-region", icon("pin", 14), "Australia")),
-    modes(),
-  );
-  $(".center").replaceChildren(
-    btn(
-      "mobile chooser",
-      "Choose an incident",
-      () => document.body.classList.add("choosing"),
-      icon("layers"),
-      inc.organisation,
-      icon("down", 16),
-    ),
-    stage,
-  );
-}
-function projection() {
-  const sc = inc.scenarios[scenario];
-  const segment = div(
-    "segment",
-    Object.entries({ best: "Best case", baseline: "Baseline", worst: "Worst case" }).map(([k, name]) => {
-      const b = btn("scen-btn", name, () => {
-        scenario = k;
-        const next = projection();
-        segment.style.setProperty("--index", ["best", "baseline", "worst"].indexOf(k));
-        for (const button of segment.children) button.ariaPressed = String(button === b);
-        $(".outlook").replaceWith(next.querySelector(".outlook"));
-        $(".projection .text-btn").replaceWith(next.querySelector(".text-btn"));
-        $(".map-stage").dataset.case = k;
-      });
-      b.ariaPressed = String(k === scenario);
-      return b;
-    }),
-  );
-  segment.style.setProperty("--index", ["best", "baseline", "worst"].indexOf(scenario));
-  const info = () =>
-    modal(
-      "Scenario assumptions",
-      badge("Simulation", "amber"),
-      el("p", "", sc.assumption),
-      el("p", "", sc.invalidation),
-      el(
-        "small",
-        "",
-        "These planning windows are assumptions. The probabilities of the scenarios are unknown. Published observations stay fixed.",
-      ),
-      el("h3", "", "Watch in this scenario"),
-      ...inc.branches
-        .filter((b) => sc.watch.includes(b.id))
-        .map((b) => btn("item action", b.category, () => openBranch(b), b.category, icon("right"))),
-      popupSources([sc.source]),
+  let active = 0;
+  const draw = () => {
+    const xs = items();
+    active = Math.min(active, Math.max(0, xs.length - 1));
+    list.replaceChildren(
+      ...xs.map((x, i) => {
+        const b = btn("pal-item", x.label, () => {
+          d.close();
+          x.run();
+        }, span("", x.label), el("small", "muted", x.hint));
+        if (i === active) b.setAttribute("aria-selected", "true");
+        return b;
+      }),
     );
-  return div(
-    "projection",
-    div(
-      "row",
-      el("h3", "", "Scenario outlook"),
-      btn("text-btn", "Scenario assumptions", info, "Simulation", icon("info", 14)),
-    ),
-    segment,
-    btn(
-      "outlook",
-      "Inspect projection",
-      info,
-      span(
-        "",
-        el("small", "", sc.revenueExposedAudM == null ? "Paths to watch" : "Channel exposure"),
-        span(
-          "big",
-          sc.revenueExposedAudM == null ? sc.watch.length : aud(sc.revenueExposedAudM),
-          sc.revenueExposedAudM == null ? null : span("unit", " AUD"),
-        ),
-      ),
-      span(
-        "",
-        el("small", "", "Time horizon"),
-        span("big", sc.days, span("unit", sc.days === 1 ? " day" : " days")),
-      ),
-      icon("right", 16),
-    ),
-  );
+  };
+  input.oninput = () => {
+    active = 0;
+    draw();
+  };
+  input.onkeydown = (e) => {
+    const xs = items();
+    if (e.key === "ArrowDown") active = Math.min(xs.length - 1, active + 1);
+    else if (e.key === "ArrowUp") active = Math.max(0, active - 1);
+    else if (e.key === "Enter" && xs[active]) {
+      d.close();
+      return xs[active].run();
+    } else return;
+    e.preventDefault();
+    draw();
+  };
+  $("#palette-body").replaceChildren(el("label", "pal-input", icon("search", 16), input, el("kbd", "", "Esc")), list);
+  draw();
+  d.showModal();
+  input.focus();
 }
-function inspector() {
-  const right = $(".inspector");
-  const share = tool("share", "Share incident", async () => {
-    const url = location.origin + updateUrl(inc.id, "/live");
-    try {
-      await navigator.clipboard.writeText(url);
-      toast("Incident link copied");
-    } catch {
-      modal("Share incident", link(url, url));
-    }
-  });
-  const head = div(
-    "case-head",
-    div("row", span("eyebrow", "Incident brief"), share),
-    el("h2", "", inc.organisation),
-    div(
-      "brief-meta",
-      badge(inc.severity + " priority", inc.severity),
-      span("status " + inc.status, el("i"), inc.status),
-      span("date", date(inc.updatedAt)),
-    ),
-  );
-  const body = div("brief-body");
-  const tabs = div(
-    "tabs",
-    ["Overview", "Services", "Evidence"].map((name) => {
-      const b = btn("", name, () => {
-        tab = name;
-        inspector();
-        $(".tabs [aria-pressed=true]").focus({ preventScroll: true });
-      });
-      b.ariaPressed = String(tab === name);
-      return b;
-    }),
-  );
-  if (tab === "Overview") {
-    body.append(
-      el("p", "summary", inc.summary),
-      div(
-        "row",
-        el("h3", "", "Impact chain"),
-        btn("text-btn", "All dependencies", shared, "Dependencies", icon("upRight", 14)),
-      ),
-      div(
-        "chain",
-        inc.branches.map((b) => {
-          const line = btn(
-            `branch order-${b.order}`,
-            b.category,
-            () => openBranch(b),
-            span("step mono", `0${b.order}`),
-            span(
-              "",
-              el("strong", "", b.category),
-              el(
-                "small",
-                "",
-                `${b.epistemic} · ${b.hubs.length ? b.hubs.map((k) => seed.hubs[k].state).join(" / ") : b.horizon.length === 10 ? date(b.horizon) : b.horizon}`,
-              ),
-            ),
-            icon("right", 16),
-          );
-          const light = (on) => {
-            $(".map-stage").dataset.highlight = on ? b.order : "";
-          };
-          line.onmouseenter = line.onfocus = () => light(true);
-          line.onmouseleave = line.onblur = () => light(false);
-          return line;
-        }),
-      ),
-      projection(),
-      pulseBar(),
-    );
-  } else if (tab === "Services") {
-    body.append(
-      el("h3", "", "Reported service status"),
-      ...inc.servicesAffected.map(([name, status, key]) =>
-        div(
-          "item",
-          div("row", el("strong", "", name), badge(status)),
-          source(inc.sources.find((s) => s.key === key)),
-        ),
-      ),
-      el("h3", "", "Open questions"),
-      ...inc.unknowns.map((u) => el("p", "muted", u)),
-      link("/footprint", "Check exposure", icon("arrow")),
-    );
-  } else {
-    body.append(
-      el("h3", "", "Public notices"),
-      el("p", "muted", "The brief summarises published statements. Open a notice to check its wording."),
-      popupSources([...inc.sources].reverse()),
-      checkButton(),
-      link("/calibration#scope", "Recorded Telegraph requests", icon("arrow")),
-    );
-  }
-  right.replaceChildren(
-    head,
-    tabs,
-    body,
-    div(
-      "brief-actions",
-      btn(
-        "btn primary",
-        "View investigation",
-        () =>
-          modal(
-            inc.organisation,
-            badge(inc.status, "teal"),
-            el("h3", "", inc.title),
-            el("p", "", inc.summary),
-            el("h3", "", "Latest change"),
-            el("p", "", inc.whatChanged.deltaSummary),
-            source(inc.whatChanged.source),
-            el("h3", "", "Open questions"),
-            ...inc.unknowns.map((q) => el("p", "muted", q)),
-            el("h3", "", "Financial context"),
-            el("p", "", inc.money),
-            link(updateUrl(inc.id, "/money"), "Follow the money", icon("arrow")),
-            checkButton(),
-            link(updateUrl(inc.id, "/replay"), "Replay this incident", icon("replay")),
-          ),
-        icon("graph", 17),
-        "View investigation",
-        icon("arrow", 17),
-      ),
-    ),
-  );
-}
-function init() {
-  nav();
-  if (
-    !seed?.incidents?.length ||
-    !seed.incidents.every(
-      (x) => x?.sources?.length && x.branches?.length && x.scenarios?.baseline && x.replaySteps?.length,
-    )
-  )
-    throw Error("Invalid snapshot");
-  inc = seed.incidents.find((i) => i.id === params.get("id")) || seed.incidents[0];
-  if (params.has("id") && params.get("id") !== inc.id) toast("Incident not found. Showing the first case.");
-  if (route === "/live") {
-    root.className = "desk";
-    root.replaceChildren(sidebar(), div("center"), el("section", "inspector"));
-    drawList();
-    center();
-    inspector();
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") document.body.classList.remove("choosing");
-      if (e.key === "/" && !$("dialog").open && e.target.tagName !== "INPUT") {
-        e.preventDefault();
-        document.body.classList.add("choosing");
-        $(".search input").focus();
-      }
-    });
-    const anchor = () => {
-      if (location.hash.startsWith("#stream")) openStream();
-      if (location.hash.startsWith("#pulse")) openPulse();
-      if (location.hash.startsWith("#infra")) shared();
-    };
-    window.addEventListener("hashchange", anchor);
-    anchor();
-    $("dialog").addEventListener("close", () => {
-      if (location.hash) history.replaceState(null, "", location.pathname + location.search);
-    });
-  } else {
-    root.className = "page";
-    root.replaceChildren();
-    renderPage({ root, seed, inc, route, modes: modes(), openBranch, hubDetails });
-  }
-  updateLinks();
-  ticker();
-  if (route === "/replay") {
-    request("/api/signals", null, 14000)
-      .then((data) => {
-        const fresh = data.regionalCase;
-        if (
-          fresh?.id === inc.id &&
-          fresh.replaySteps.length > inc.replaySteps.length &&
-          fresh.replaySteps.every((x) => x.source.url.startsWith("https://www.woolworthsgroup.com.au/"))
-        ) {
-          inc.replaySteps.splice(0, inc.replaySteps.length, ...fresh.replaySteps);
-          if (Array.isArray(data.calibration?.ledger)) seed.calibration = data.calibration;
-          $("input[type=range]").max = inc.replaySteps.length - 1;
-        }
-      })
-      .catch(() => toast("Replay is using the saved timeline."));
-  } else {
-    loadStream();
-    if (route === "/live") loadPulse();
-    setInterval(() => {
-      if (!document.hidden) {
-        loadStream();
-        if (route === "/live") loadPulse();
-      }
-    }, 300000);
-    window.addEventListener("pagehide", () => save("cascade-visit", new Date().toISOString()));
+document.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    palette();
+  } else if (e.key === "/" && !e.target.closest("input,textarea,select") && !$("#palette").open) {
+    e.preventDefault();
+    palette();
+  } else if (e.key === "Escape" && state.selected && !$("#palette").open && !$("#modal").open) select(null);
+});
+for (const d of [$("#palette"), $("#modal")]) d.addEventListener("click", (e) => e.target === d && d.close());
+
+// ---------- boot ----------
+async function openIncident(id) {
+  state.incidentId = id;
+  state.cascade = null;
+  renderRight();
+  try {
+    state.cascade = await loadCascade(id);
+  } catch {
+    right.replaceChildren(el("p", "notice", "This cascade could not be loaded. Check the connection and reload."));
   }
 }
-try {
-  init();
-} catch (e) {
-  root.className = "page";
-  root.replaceChildren(
-    el("h1", "", "Desk unavailable"),
-    el("p", "notice", "The incident snapshot could not be opened."),
-    btn("btn outline", "Reload desk", () => location.reload()),
-  );
+async function boot({ keepCascade = false } = {}) {
+  stopPlay();
+  state.route = routeFromPath();
+  const params = new URLSearchParams(location.search);
+  await loadIndex();
+  const ids = state.index.incidents.map((i) => i.id);
+  const id = ids.includes(params.get("id")) ? params.get("id") : state.incidentId || ids[0];
+  if (params.has("id") && !ids.includes(params.get("id"))) toast("Incident not found. Showing the first one.");
+  if (state.route !== "replay") state.asOf = null;
+  topbar();
+  if (!keepCascade || id !== state.incidentId || !state.cascade) await openIncident(id);
+  state.selected = params.get("node") || null;
+  if (state.route === "replay" && !state.asOf && state.cascade) {
+    const t = timelineDates(state.cascade);
+    state.asOf = t?.ticks.find((d) => d > t.start) || t?.start || null;
+  }
+  $("#sheet").dataset.tab = ["detonate", "footprint"].includes(state.route) ? "left" : "right";
+  renderLeft();
+  renderTimeline();
+  paint({ fit: true });
+  renderRight();
+  document.title = `${ROUTES[state.route].title} · ${state.route === "detonate" ? "Simulation" : incidentMeta(id)?.organisation || "Cascade"} | Telegraph Cascade`;
+}
+
+topbar();
+mapUi();
+boot().catch((e) => {
   console.error(e);
-}
+  right.replaceChildren(el("h1", "", "Cascade unavailable"), el("p", "notice", "The desk could not start."), btn("btn outline", "Reload", () => location.reload()));
+});
+request("/api/live-feed", null, 12000)
+  .then(netStatus)
+  .catch(() => netStatus(null));
