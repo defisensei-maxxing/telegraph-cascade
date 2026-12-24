@@ -33,8 +33,8 @@ const peer = {
 };
 export const MINER_ROUTES = { [extraction]: [doc, extract], [stock]: [market], [uptime]: [health, peer] };
 const node = "https://devnode.telegraphprotocol.com/api/";
-const keys = { cart: "w23", parcel: "a8", civic: "h20", cloud: "y21", hammer: "b14", bank: "n18" };
-const followKeys = { cart: "w21", parcel: "a8", civic: "h23", cloud: "y14", hammer: "b23", bank: "n9" };
+const keys = { cart: "w23", parcel: "a8", civic: "h20", cloud: "y21", hammer: "b14", bank: "n18", quote: "v12" };
+const followKeys = { cart: "w21", parcel: "a8", civic: "h23", cloud: "y14", hammer: "b23", bank: "n9", quote: "v19" };
 const checks = {
   w23: ["daily store deliveries ramping up", "Daily store deliveries increasing"],
   w21: [
@@ -49,6 +49,8 @@ const checks = {
   h20: ["taken some online forms and portals offline", "Selected forms and portals offline"],
   h23: ["alternative arrangements are available", "Alternative channels available"],
   b23: ["remediated the issue", "Remediation reported"],
+  v12: ["this incident has not disrupted any of", "Bazaarvoice services not disrupted"],
+  v19: ["no passwords, credit card details or other payment information were accessed", "ABC reports Officeworks said no payment details were accessed"],
 };
 const normalize = (s) =>
   String(s || "")

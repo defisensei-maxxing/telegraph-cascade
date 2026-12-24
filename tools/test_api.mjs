@@ -31,7 +31,7 @@ const mcp = async (name, args, id = 1) => {
 // Cascade index and graph
 const index = await call(cascadeHandler, { url: "/api/cascade" });
 assert.equal(index.status, 200);
-assert.equal(index.json.incidents.filter((i) => !i.discovered).length, 6);
+assert.equal(index.json.incidents.filter((i) => !i.discovered).length, 7);
 assert.ok(index.json.incidents.filter((i) => i.discovered).every((i) => i.version && /ASX/.test(i.summary)), "discovered incidents rest on an ASX notice");
 assert.ok(index.json.incidents.every((i) => i.version && i.stats.nodes > 0));
 assert.ok(index.json.capabilities.length >= 6 && index.json.capabilities.every((m) => m.id && m.slug && m.builder && !m.direct));
@@ -54,6 +54,20 @@ assert.ok(early.json.findings.every((f) => f.publishedAt <= "2026-12-09"));
 assert.ok(early.json.nodes.length < g.nodes.length);
 assert.equal(early.json.nodes.find((n) => n.name === "Inghams")?.status ?? "documented", "documented");
 assert.ok(early.json.nodes.every((n) => (n.money || []).every((m) => (m.publishedAt || "") <= "2026-12-09")));
+
+// Bazaarvoice: the four Australian shops the case cites, each only from the date of its notice
+const bazaarvoice = async (asOf = "") => (await call(cascadeHandler, { url: `/api/cascade?id=au-bazaarvoice-retail${asOf && `&as_of=${asOf}`}` })).json;
+const shops = (c) => c.nodes.filter((n) => n.kind === "organisation" && n.depth === 1).map((n) => n.name).sort();
+assert.deepEqual(shops(await bazaarvoice()), ["babybunting.com.au", "bondisands.com", "officeworks.com.au", "sparkydirect.com.au"]);
+for (const [day, expected] of [
+  ["2026-12-09", []],
+  ["2026-12-15", ["sparkydirect.com.au"]],
+  ["2026-12-20", ["babybunting.com.au", "officeworks.com.au", "sparkydirect.com.au"]],
+]) {
+  const then = await bazaarvoice(day);
+  assert.deepEqual(shops(then), expected, day);
+  assert.ok(then.findings.every((f) => f.publishedAt <= day), day);
+}
 
 // Trace and validation
 const inghams = g.nodes.find((n) => n.name === "Inghams").id;
