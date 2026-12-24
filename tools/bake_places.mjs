@@ -19,6 +19,7 @@ const OVERRIDES = {
   telstra: "Q721162",
   microsoft: "Q2283",
   yotpo: "Q55638437",
+  bazaarvoice: "Q812651",
   metcash: "Q23073728",
   aldi: "Q125054",
   inghams: "Q6032466",

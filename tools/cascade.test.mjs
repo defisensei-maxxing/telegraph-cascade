@@ -40,6 +40,10 @@ function network(log) {
       return u.pathname.endsWith("/epoch") ? json({ current_epoch: 300 }) : json({ miner: { registration_id: Number(u.pathname.split("/").pop()), activation_status: "active", validation: [{ routable: true }] } });
     if (u.host === "osuwon-footing.ace-won.workers.dev") {
       const org = u.searchParams.get("organisation");
+      if (u.searchParams.get("incident")) {
+        const shop = (name, url) => ({ shop: name, confirmed_later: { by: "The shop's own notice", url, date: "2026-11-20" } });
+        return json({ result: { reason: "Saved run", rewind: { available: true, as_of: "2026-11-10", confirmed_shops: [shop("cited.com.au", "https://acme.example/notice"), shop("uncited.co.nz", "https://uncited.example/notice")] } } });
+      }
       if (org === "Acme Foods")
         return json({
           result: {
@@ -102,12 +106,12 @@ const SEED = {
   services: [],
   timeline: [{ at: "2026-12-01", delta: "Incident reported", known: "Acme Foods reported a cyber incident.", source: { label: "Acme notice", url: "https://acme.example/notice", at: "2026-12-01" } }],
 };
-export async function run(limits = {}) {
+export async function run(limits = {}, seed = SEED) {
   const log = [];
   const original = globalThis.fetch;
   globalThis.fetch = network(log);
   try {
-    const g = await investigate(SEED, { limits: { placeLookups: 0, budgetMs: 20_000, ...limits }, env: {} });
+    const g = await investigate(seed, { limits: { placeLookups: 0, budgetMs: 20_000, ...limits }, env: {} });
     return { g, log };
   } finally {
     globalThis.fetch = original;
@@ -165,6 +169,14 @@ test("Replay shows only what was published by the chosen day", async () => {
   assert.ok(late.nodes.some((n) => n.name === "Growers"));
   const mkt = early.nodes.find((n) => n.kind === "market");
   if (mkt) assert.ok(mkt.market.series.every((x) => x[0] <= "2026-12-04"));
+});
+
+test("A case can hold the miner's shop list to the notices it cites, on the dates it cites", async () => {
+  const { g } = await run({}, { ...SEED, rewind: "acme-2026-12", citedShopsOnly: true });
+  assert.equal(g.nodes.find((n) => n.name === "cited.com.au").firstSeen, "2026-12-01");
+  assert.equal(g.nodes.some((n) => n.name === "uncited.co.nz"), false);
+  assert.equal(g.findings.find((f) => f.kind === "method").publishedAt, "2026-12-01");
+  assert.equal(projectAsOf(g, "2026-11-30").nodes.some((n) => n.name === "cited.com.au"), false);
 });
 
 test("Paths, diffs and materiality", async () => {

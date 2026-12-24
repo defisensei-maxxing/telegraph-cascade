@@ -69,6 +69,37 @@
    }
   },
   {
+   "id": "au-bazaarvoice-retail",
+   "version": "6308a1b1e1b4",
+   "generatedAt": "2026-12-24T17:08:33.608Z",
+   "stats": {
+    "nodes": 11,
+    "links": 15,
+    "organisations": 5,
+    "sectors": 0,
+    "providers": 6,
+    "depth": 1,
+    "confirmed": 3,
+    "estimated": 0,
+    "stated": 0,
+    "reported": 1,
+    "documented": 0,
+    "observed": 6,
+    "simulated": 0,
+    "quantified": 0,
+    "findings": 42,
+    "regions": [],
+    "industries": 1,
+    "countries": 1,
+    "calls": 6,
+    "telegraphCalls": 0,
+    "questions": 7,
+    "openQuestions": 0,
+    "deferred": 0,
+    "verifiedQuotes": 0
+   }
+  },
+  {
    "id": "au-bunnings-trade",
    "version": "eb1f310f1600",
    "generatedAt": "2026-12-24T11:41:39.054Z",

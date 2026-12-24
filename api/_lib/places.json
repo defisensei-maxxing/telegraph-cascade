@@ -86,6 +86,21 @@
   "resolvedAt": "2026-12-24",
   "confidence": "reviewed"
  },
+ "bazaarvoice": {
+  "name": "Bazaarvoice",
+  "qid": "Q812651",
+  "label": "Bazaarvoice",
+  "description": "public company",
+  "city": "Austin",
+  "country": "United States",
+  "countryId": "Q30",
+  "lat": 30.3,
+  "lon": -97.7333,
+  "website": "http://www.bazaarvoice.com/",
+  "source": "https://www.wikidata.org/wiki/Q812651",
+  "resolvedAt": "2026-12-24",
+  "confidence": "reviewed"
+ },
  "bunnings": {
   "name": "Bunnings",
   "qid": "Q4997829",

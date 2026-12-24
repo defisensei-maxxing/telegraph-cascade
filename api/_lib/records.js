@@ -67,6 +67,19 @@ const sources = {
     "Bunnings · Notice checked",
     "https://www.bunnings.com.au/help-centre/bunnings-cyber-security-incident",
   ],
+  v10: [10, "Sparky Direct · Security notice", "https://www.sparkydirect.com.au/security-notice"],
+  v12: [
+    12,
+    "Bazaarvoice · Security notice",
+    "https://www.bazaarvoice.com/press/cybersecurity-incident-nov-2026",
+  ],
+  v16: [16, "Baby Bunting · Customer notice", "https://investors.babybunting.com.au/cyber-security"],
+  v19: [
+    19,
+    "ABC · Officeworks statement",
+    "https://www.abc.net.au/news/2026-12-19/kmart-yotpo-data-breach/107519640",
+  ],
+  v21: [21, "Bondi Sands · Customer notice", "https://bondisands.com.au/pages/bazaarvoice-data-breach"],
   n9: [9, "NAB · Service disruption", nab + "service-disruption-update"],
   n18: [18, "NAB · CEO update", nab + "keeping-your-money-safe-a-message-from-ceo-andrew-irvine"],
 };
@@ -479,6 +492,82 @@ const records = [
       ],
     ],
   },
+  {
+    id: "au-bazaarvoice-retail",
+    organisation: "Bazaarvoice",
+    icon: "quote",
+    title: "Third-party data breach",
+    sector: "Software",
+    status: "Contained",
+    severity: null,
+    sociSectors: ["retail-trade", "data-cloud"],
+    summary:
+      "Bazaarvoice reports that data was copied from one of its cloud environments. Australian retailers have told customers. Sparky Direct says its systems were not breached. Baby Bunting says its website, stores and payments were not affected.",
+    servicesAffected: [
+      ["Bazaarvoice data", "Accessed", "v12"],
+      ["Bazaarvoice services", "Operational", "v12"],
+      ["Passwords and card details in the copied data", "Not included", "v12"],
+      ["Sparky Direct website and systems", "Not breached", "v10"],
+      ["Baby Bunting website, stores and payments", "Unaffected", "v16"],
+    ],
+    unknowns: [
+      "Which other Australian retailers had customer data copied?",
+      "How many Australian customers are affected in total?",
+      "Is the record of what was copied complete?",
+    ],
+    money:
+      "No cost or lost revenue is stated in these notices. Support effort depends on how many customers each retailer contacts.",
+    timeline: [
+      [
+        "v10",
+        "Sparky Direct notice updated",
+        "Access and copying 15 to 22 October. Identified by Bazaarvoice on 24 November. Customer data confirmed to Sparky Direct on 28 November. The shop first published this notice and emailed about 17,300 customers on 3 December. Its website and systems were not breached.",
+      ],
+      [
+        "v12",
+        "Supplier statement updated",
+        "Access and copying 15 to 22 October. Detected 24 November. Initial notice to active clients 25 November; affected clients notified 27 November. Data the attacker claims to have taken was published on 9 December.",
+      ],
+      [
+        "v16",
+        "Baby Bunting notified customers",
+        "Some customer information was taken from Bazaarvoice's systems. The retailer's website, stores and payment systems were not affected.",
+      ],
+      [
+        "v19",
+        "Officeworks message reported",
+        "ABC reported that Officeworks told customers email addresses, order IDs and nicknames had been accessed, but no passwords or payment information.",
+      ],
+      [
+        "v21",
+        "Bondi Sands notice",
+        "Certain customer information was accessed and copied. No payment details or login credentials were involved. The notice says it was published on 15 December; the page data shows an edit on 21 December.",
+      ],
+    ],
+    paths: [
+      [
+        "Reviews platform",
+        "Which provider was involved?",
+        "Bazaarvoice runs product reviews and review request emails for Sparky Direct.",
+        "v10",
+      ],
+      [
+        "Affected orders",
+        "Which order periods did a retailer identify?",
+        "Sparky Direct says the affected records relate to orders from 10 September to 22 October 2026, 3 November to 3 December 2025 and a few on 17 March 2026.",
+        "v10",
+      ],
+      [
+        "Customer support",
+        "What should support teams watch?",
+        "Baby Bunting warns of scam messages that mention a real order, amount or date.",
+        "v16",
+        [],
+        "Scam enquiries",
+        "Review if the retailer reports a wider set of data or enquiries stay flat.",
+      ],
+    ],
+  },
 ];
 
 export const SHARED_INFRASTRUCTURE = [
@@ -491,6 +580,7 @@ export const SHARED_INFRASTRUCTURE = [
   ],
   ["delivery", "DoorDash", "au-woolworths-dc", "w21", "Alternative delivery for selected items"],
   ["reviews", "Yotpo reviews", "au-yotpo-retail", "y21", "IKEA Australia confirmed use of the service"],
+  ["shop-reviews", "Bazaarvoice reviews", "au-bazaarvoice-retail", "v10", "Sparky Direct confirmed use of the service"],
   ["post", "Australia Post", "au-auspost-edi", "a23", "Postal operations continued"],
   ["bank", "NAB digital banking", "au-nab-settlement", "n9", "Internet and app banking restored"],
   ["trade", "Bunnings Marketplace", "au-bunnings-trade", "b23", "Online order records within scope"],

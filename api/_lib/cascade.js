@@ -46,6 +46,13 @@ export const SEEDS = {
     sector: "Supermarkets",
   },
   "au-yotpo-retail": { name: "Yotpo", domain: "yotpo.com", rewind: "yotpo-2026-12", sector: "E-commerce software" },
+  "au-bazaarvoice-retail": {
+    name: "Bazaarvoice",
+    domain: "bazaarvoice.com",
+    rewind: "bazaarvoice-2026-11",
+    citedShopsOnly: true,
+    sector: "E-commerce software",
+  },
   "au-auspost-edi": { name: "Australia Post", domain: "auspost.com.au", sector: "Postal and logistics" },
   "au-home-affairs": { name: "Department of Home Affairs", domain: "homeaffairs.gov.au", sector: "Federal government" },
   "au-bunnings-trade": { name: "Bunnings", asx: "WES", domain: "bunnings.com.au", consumer: true, sector: "Hardware retail" },
@@ -62,6 +69,7 @@ export function seedFor(incident) {
     domain: s.domain || null,
     rewind: s.rewind || null,
     consumer: !!s.consumer,
+    citedShopsOnly: !!s.citedShopsOnly,
     sector: s.sector || incident.sector,
     start: incident.reportedAt,
     title: incident.title,
@@ -490,6 +498,15 @@ class Investigation {
     const r = await this.call("dependencies", q.payload, q);
     if (!r.ok) return { status: "failed", answer: r.provenance.error };
     const a = readAftermath(r.data);
+    // A case can hold the miner's shop list to its own record: only shops whose notice it cites, from the date it
+    // cites. The miner's note counts later confirmations, so it takes the date of the latest of them.
+    if (this.seed.citedShopsOnly) {
+      const cited = new Map(this.seed.timeline.map((t) => [t.source.url, t.source.at]));
+      a.shops = a.shops
+        .filter((s) => cited.has(s.confirmed?.url))
+        .map((s) => ({ ...s, confirmed: { ...s.confirmed, publishedAt: cited.get(s.confirmed.url) } }));
+      if (a.meta) a.meta.asOf = a.shops.map((s) => s.confirmed.publishedAt).sort().at(-1) || null;
+    }
     let reported = 0;
     for (const c of a.consequences) {
       const id = keyOf(c.organisation);
