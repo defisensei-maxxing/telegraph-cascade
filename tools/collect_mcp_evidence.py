@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Execute real paid Telegraph MCP escrow investigations across the 6 Australian Cascade incidents + live ASX quotes."""
 import json
 import os

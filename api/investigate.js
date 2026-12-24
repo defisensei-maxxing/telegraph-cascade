@@ -1,5 +1,6 @@
-// SPDX-License-Identifier: LicenseRef-zkasuran-SAND-1.0
+// SPDX-License-Identifier: Apache-2.0
 import { INCIDENTS, cite } from "./_lib/records.js";
+import { ask as askTelegraph } from "./_lib/telegraph.js";
 import { input, read, readJSON, send } from "./_lib/io.js";
 
 const extraction = "CONTENT_EXTRACTION_GENERAL",
@@ -71,33 +72,33 @@ export const getEpoch = async () => {
     return null;
   }
 };
-async function registration(spec) {
-  try {
-    const m = (
-      await readJSON(node + "miners/" + spec.minerRegistrationId, { signal: AbortSignal.timeout(5000) })
-    ).miner;
-    if (m?.slug === spec.minerSlug && Number(m.registration_id) === spec.minerRegistrationId)
-      return m.activation_status;
-  } catch {}
-  return "unknown";
-}
+// Each request is a Telegraph direct miner request (see api/_lib/telegraph.js). Provenance reports the transport used.
+const ENDPOINTS = {
+  5230: { endpoint: "/extract", method: "POST", intent: "CONTENT_EXTRACTION_GENERAL" },
+  6659: { endpoint: "/extract", method: "GET", intent: "CONTENT_EXTRACTION_GENERAL" },
+  7046: { endpoint: "/asx-equity", method: "GET", intent: "STOCK_PRICE_ASX_EQUITY" },
+  6835: { endpoint: "/uptime-probe", method: "GET", intent: "SERVER_UPTIME_MONITOR_GENERAL" },
+  6664: { endpoint: "/apihealth", method: "GET", intent: "API_HEALTH_CHECK_GENERAL" },
+};
 async function ask(spec, params) {
-  const started = Date.now();
-  const call =
-    spec === doc
-      ? readJSON(spec.endpointUrl, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(params),
-        })
-      : readJSON(spec.endpointUrl + "?" + new URLSearchParams(params));
-  const [response, activation] = await Promise.all([
-    call
-      .then((data) => ({ data, latencyMs: Date.now() - started }))
-      .catch(() => ({ data: null, latencyMs: Date.now() - started })),
-    registration(spec),
-  ]);
-  return { ...response, spec: { ...spec, activation, latencyMs: response.latencyMs } };
+  const e = ENDPOINTS[spec.minerRegistrationId];
+  const miner = { id: String(spec.minerRegistrationId), slug: spec.minerSlug, name: spec.minerSlug, direct: spec.endpointUrl, ...e };
+  const r = await askTelegraph(miner, params, { question: params.question || params.content || "" });
+  const p = r.provenance;
+  return {
+    data: r.ok ? r.data : null,
+    latencyMs: p.latencyMs,
+    spec: {
+      ...spec,
+      activation: p.registration.activation,
+      latencyMs: p.latencyMs,
+      transport: p.transport,
+      routedThroughTelegraph: p.routedThroughTelegraph,
+      receipt: p.receipt,
+      costUsd: p.costUsd,
+      callId: p.id,
+    },
+  };
 }
 export function compareNotice(src, markup, data) {
   const publisher = plain(markup),

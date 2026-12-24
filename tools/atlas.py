@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Build offline cartography from Natural Earth public-domain 1:50m layers.
 
 Pass a directory containing ne_50m_{land,admin_1_states_provinces}.geojson

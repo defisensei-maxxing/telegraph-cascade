@@ -1,0 +1,304 @@
+{
+ "discoveredAt": "2026-12-24T11:41:46.821Z",
+ "checked": 2,
+ "calls": [
+  {
+   "id": "call_fc6be0c87d_my1hrabf",
+   "question": "Current headlines: Australia cyber attack",
+   "miner": {
+    "id": "7065",
+    "slug": "truvian-news-headlines",
+    "name": "Truvian News Headlines",
+    "builder": "Truvian (mrnetwork0001)",
+    "docs": "https://github.com/mrnetwork0001/Truvian"
+   },
+   "intent": "NEWS_HEADLINES_GENERAL",
+   "endpoint": "/list",
+   "request": {
+    "topic": "Australia cyber attack"
+   },
+   "transport": "direct-endpoint",
+   "routedThroughTelegraph": false,
+   "node": null,
+   "url": "https://truth.truvian.xyz/intel/headlines/list",
+   "registration": {
+    "activation": "active",
+    "routable": true
+   },
+   "telegraphEpoch": 265,
+   "startedAt": "2026-12-24T11:41:42.267Z",
+   "latencyMs": 29,
+   "httpStatus": 200,
+   "ok": true,
+   "error": null,
+   "costUsd": 0,
+   "receipt": null,
+   "signalHash": null,
+   "answeredBy": null,
+   "fulfillment": null,
+   "warnings": null
+  },
+  {
+   "id": "call_8e14e98482_my1hrabf",
+   "question": "Current headlines: Australia data breach",
+   "miner": {
+    "id": "7065",
+    "slug": "truvian-news-headlines",
+    "name": "Truvian News Headlines",
+    "builder": "Truvian (mrnetwork0001)",
+    "docs": "https://github.com/mrnetwork0001/Truvian"
+   },
+   "intent": "NEWS_HEADLINES_GENERAL",
+   "endpoint": "/list",
+   "request": {
+    "topic": "Australia data breach"
+   },
+   "transport": "direct-endpoint",
+   "routedThroughTelegraph": false,
+   "node": null,
+   "url": "https://truth.truvian.xyz/intel/headlines/list",
+   "registration": {
+    "activation": "active",
+    "routable": true
+   },
+   "telegraphEpoch": 265,
+   "startedAt": "2026-12-24T11:41:42.267Z",
+   "latencyMs": 60,
+   "httpStatus": 200,
+   "ok": true,
+   "error": null,
+   "costUsd": 0,
+   "receipt": null,
+   "signalHash": null,
+   "answeredBy": null,
+   "fulfillment": null,
+   "warnings": null
+  },
+  {
+   "id": "call_0641937a49_my1hrabf",
+   "question": "Current headlines: Australian company cyber incident",
+   "miner": {
+    "id": "7065",
+    "slug": "truvian-news-headlines",
+    "name": "Truvian News Headlines",
+    "builder": "Truvian (mrnetwork0001)",
+    "docs": "https://github.com/mrnetwork0001/Truvian"
+   },
+   "intent": "NEWS_HEADLINES_GENERAL",
+   "endpoint": "/list",
+   "request": {
+    "topic": "Australian company cyber incident"
+   },
+   "transport": "direct-endpoint",
+   "routedThroughTelegraph": false,
+   "node": null,
+   "url": "https://truth.truvian.xyz/intel/headlines/list",
+   "registration": {
+    "activation": "active",
+    "routable": true
+   },
+   "telegraphEpoch": 265,
+   "startedAt": "2026-12-24T11:41:42.267Z",
+   "latencyMs": 61,
+   "httpStatus": 200,
+   "ok": true,
+   "error": null,
+   "costUsd": 0,
+   "receipt": null,
+   "signalHash": null,
+   "answeredBy": null,
+   "fulfillment": null,
+   "warnings": null
+  },
+  {
+   "id": "call_7f985bc80b_my1hradg",
+   "question": "Has PRAEMIUM LIMITED disclosed a cyber incident to the ASX since 2026-12-10?",
+   "miner": {
+    "id": "7054",
+    "slug": "asx-announcements",
+    "name": "ASX Company Announcements",
+    "builder": "AdversarialEval (Ritapossible)",
+    "docs": "https://github.com/Ritapossible/AdversarialEval"
+   },
+   "intent": "REGULATORY_FILING_MONITOR_GENERAL",
+   "endpoint": "/announcements",
+   "request": {
+    "entity": "PPS",
+    "period": "since 2026-12-10"
+   },
+   "transport": "direct-endpoint",
+   "routedThroughTelegraph": false,
+   "node": null,
+   "url": "https://adversarialeval.vercel.app/p/asx-announcements/announcements",
+   "registration": {
+    "activation": "active",
+    "routable": true
+   },
+   "telegraphEpoch": 265,
+   "startedAt": "2026-12-24T11:41:42.340Z",
+   "latencyMs": 925,
+   "httpStatus": 200,
+   "ok": true,
+   "error": null,
+   "costUsd": 0,
+   "receipt": null,
+   "signalHash": null,
+   "answeredBy": null,
+   "fulfillment": null,
+   "warnings": null
+  },
+  {
+   "id": "call_3d04cc1b0c_my1hradg",
+   "question": "Has AUSTRALIAN FINANCE GROUP LTD disclosed a cyber incident to the ASX since 2026-12-10?",
+   "miner": {
+    "id": "7054",
+    "slug": "asx-announcements",
+    "name": "ASX Company Announcements",
+    "builder": "AdversarialEval (Ritapossible)",
+    "docs": "https://github.com/Ritapossible/AdversarialEval"
+   },
+   "intent": "REGULATORY_FILING_MONITOR_GENERAL",
+   "endpoint": "/announcements",
+   "request": {
+    "entity": "AFG",
+    "period": "since 2026-12-10"
+   },
+   "transport": "direct-endpoint",
+   "routedThroughTelegraph": false,
+   "node": null,
+   "url": "https://adversarialeval.vercel.app/p/asx-announcements/announcements",
+   "registration": {
+    "activation": "active",
+    "routable": true
+   },
+   "telegraphEpoch": 265,
+   "startedAt": "2026-12-24T11:41:42.340Z",
+   "latencyMs": 1965,
+   "httpStatus": 200,
+   "ok": true,
+   "error": null,
+   "costUsd": 0,
+   "receipt": null,
+   "signalHash": null,
+   "answeredBy": null,
+   "fulfillment": null,
+   "warnings": null
+  }
+ ],
+ "candidates": [
+  {
+   "id": "au-pps-2026-12-24",
+   "organisation": "Praemium",
+   "asx": "PPS",
+   "industry": "Software & Services",
+   "marketCap": 304670274,
+   "start": "2026-12-24",
+   "title": "Important update regarding security incident for Powerwrap",
+   "notice": {
+    "date": "2026-12-24",
+    "headline": "Important update regarding security incident for Powerwrap",
+    "priceSensitive": false,
+    "url": "https://www.asx.com.au/asx/v2/statistics/displayAnnouncement.do?display=pdf&idsId=03182741"
+   },
+   "lead": {
+    "title": "Praemium data breach: Australian wealth firm warns customer names, account details may be exposed",
+    "url": "https://news.google.com/rss/articles/CBMi1wFBVV95cUxPcnNTRjd3Y2RFaWlSS1YyekNwWXNiQkN3THc0dWpWYXhiZUw5dXhadHdFcVYtWlM3WFBzWWNPaTR2Ty1QbEtaV1ZEUkZQdzhIQkltMHRJaVliVkxTWjdsQXBhZkpKd3AzOVQ1clJEckNzZVVHb3VRNEJncVN5dEI2WGotWFlsWkZWY0p2SFhMakxZQVdxVkhvSklITjM5ZnlyU1c2VWZwcThwck5nb25Ca3ppdHgtQWZDOTlCaEhpZUgtVjRCSWlIWTM3NUJuY1pkX0J4dDZZUdIB3AFBVV95cUxONUg4MkZGSTRDSXYtOUhuU1BFOERqclVBb1AwTk9fN0M3SXlYUEs5TmZGV2Z1X28tZEZQMHI2WFBqN09IU2ZfVDQ0SnhoOUVNRkl5Q1Q3d3o5OFp5OU0xNE56dWJnNUY1YWt0ZDFWR2FJRlpOWjZ5Z2F0N0JvdWJ4RmY5Wlc5UzhhamtFbVBkaDJBcVpNYlNvTVQ1bDdlanc3WWN3NFMxbEx2ajY5LTBxeTAzaFZ3ZDc1M0dWb1p1TDZZbktxMU5wWTdJMFg1SkgzejhLQmRQOVBjVURu?oc=5",
+    "publisher": "Firstpost",
+    "publishedAt": "2026-12-24T07:59:18.000Z",
+    "snippet": null
+   },
+   "discoveredAt": "2026-12-24T11:41:43.265Z",
+   "status": "investigated",
+   "basis": "The company's own ASX announcement",
+   "callIds": [
+    "call_7f985bc80b_my1hradg"
+   ],
+   "version": "5f06848bf82e",
+   "stats": {
+    "nodes": 2,
+    "links": 1,
+    "organisations": 1,
+    "sectors": 0,
+    "providers": 0,
+    "depth": 1,
+    "confirmed": 0,
+    "estimated": 0,
+    "stated": 0,
+    "reported": 0,
+    "documented": 0,
+    "observed": 1,
+    "simulated": 0,
+    "quantified": 0,
+    "findings": 15,
+    "regions": [
+     "NSW"
+    ],
+    "industries": 1,
+    "countries": 1,
+    "calls": 8,
+    "telegraphCalls": 0,
+    "questions": 9,
+    "openQuestions": 0,
+    "deferred": 0,
+    "verifiedQuotes": 1
+   }
+  },
+  {
+   "id": "au-afg-2026-12-23",
+   "organisation": "Australian Finance Group",
+   "asx": "AFG",
+   "industry": "Financial Services",
+   "marketCap": 389007082,
+   "start": "2026-12-23",
+   "title": "Cyber Security Update BrokerEngine Platform",
+   "notice": {
+    "date": "2026-12-23",
+    "headline": "Cyber Security Update BrokerEngine Platform",
+    "priceSensitive": false,
+    "url": "https://www.asx.com.au/asx/v2/statistics/displayAnnouncement.do?display=pdf&idsId=03182254"
+   },
+   "lead": {
+    "title": "Australian Finance Group (ASX:AFG), an ASX 200 Stock, Responds to a BrokerEngine Cyber Incident",
+    "url": "https://news.google.com/rss/articles/CBMi0AFBVV95cUxOOUJpMExyOXNhUHJweURxU1MxUWQ2TkdrMHlUbXZtR3NzVnU5NTJjdzBqd2pkSUU2V19nWU9MNnh5V01UTFBqYmFYUzNZT2NKcFJtTUxZZHFFZDVja3QzcDl3di1VUnQxUVFaT3llM0dtSlFvWE9zbW1tdmR1eDJMS2pPMjA4ODlCUmtKUlhPenRIT1VTOXNtdmNxdW5fc1Rab0RtbWMwSXNiTENqcktZanU0c0tLSHBNWnhGMW1HT1FJMXNCY29KYU1tZjAwOTAt?oc=5",
+    "publisher": "Kalkine Media",
+    "publishedAt": "2026-12-24T07:33:00.000Z",
+    "snippet": null
+   },
+   "discoveredAt": "2026-12-24T11:41:44.305Z",
+   "status": "investigated",
+   "basis": "The company's own ASX announcement",
+   "callIds": [
+    "call_3d04cc1b0c_my1hradg"
+   ],
+   "version": "455d9ed87213",
+   "stats": {
+    "nodes": 2,
+    "links": 1,
+    "organisations": 1,
+    "sectors": 0,
+    "providers": 0,
+    "depth": 1,
+    "confirmed": 0,
+    "estimated": 0,
+    "stated": 0,
+    "reported": 0,
+    "documented": 0,
+    "observed": 1,
+    "simulated": 0,
+    "quantified": 0,
+    "findings": 21,
+    "regions": [
+     "NSW"
+    ],
+    "industries": 1,
+    "countries": 1,
+    "calls": 9,
+    "telegraphCalls": 0,
+    "questions": 10,
+    "openQuestions": 0,
+    "deferred": 0,
+    "verifiedQuotes": 2
+   }
+  }
+ ]
+}

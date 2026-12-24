@@ -1,22 +1,27 @@
 {
   "name": "telegraph-cascade",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "scripts": {
-    "dev": "node tools/e2e_verify.mjs --serve",
+    "dev": "node tools/serve.mjs",
     "test": "bash verify.sh",
-    "build": "node tools/bake_seed.mjs"
+    "build": "node tools/bake_seed.mjs",
+    "bake": "node tools/bake_cascades.mjs",
+    "shots": "node tools/shots.mjs"
   },
   "private": true,
   "type": "module",
-  "description": "Trace Australian cyber incidents from public notices to service disruptions and supplier exposure.",
+  "description": "Follow an Australian cyber incident through every organisation, industry, region and market it reaches, with the evidence and Telegraph miner behind each step.",
   "engines": {
     "node": "24.x"
   },
   "dependencies": {
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.1",
     "@vercel/blob": "3.0.1"
   },
   "devDependencies": {
     "axe-core": "4.14.1",
     "playwright": "1.65.1"
-  }
+  },
+  "license": "Apache-2.0"
 }

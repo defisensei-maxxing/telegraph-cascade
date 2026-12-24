@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-zkasuran-SAND-1.0
+// SPDX-License-Identifier: Apache-2.0
 export async function bounded(stream, limit = 32768) {
   let total = 0;
   const chunks = [];
@@ -15,10 +15,10 @@ export async function input(req) {
   if (!v || typeof v !== "object" || Array.isArray(v)) throw Error("Invalid request");
   return v;
 }
-export function send(res, body, status = 200) {
+export function send(res, body, status = 200, { cache = false } = {}) {
   res.statusCode = status;
   res.setHeader("content-type", "application/json; charset=utf-8");
-  res.setHeader("cache-control", "no-store");
+  if (!cache) res.setHeader("cache-control", "no-store");
   res.end(JSON.stringify(body));
 }
 export async function read(url, opts = {}, limit = 1800000) {

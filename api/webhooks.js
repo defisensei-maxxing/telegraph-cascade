@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import crypto from "node:crypto";
 import { INCIDENTS } from "./_lib/cascade-data.js";
 import { input, send } from "./_lib/io.js";

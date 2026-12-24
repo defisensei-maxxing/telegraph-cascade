@@ -1,90 +1,54 @@
-# Telegraph Cascade Developer Quickstart
+# Telegraph Cascade developer quickstart
 
-Three copy-pasteable commands to query live Australian cyber-impact telemetry, connect any MCP client to Telegraph Cascade and invoke specialist Telegraph miners with cryptographic receipts and HMAC-SHA256 webhooks.
-
-## 1. Query the Live Autonomous Signal Pulse
-
-Fetch the edge-cached (`s-maxage=300`) live feed combining CISA Known Exploited Vulnerabilities (KEV) advisories mapped to Australian SOCI Act sectors, core ASX market quotes (`WOW`, `NAB`, `WES`, `TLS` and `CBA`) and live Telegraph devnode epoch and specialist miner status:
+## 1. Read a cascade
 
 ```bash
-curl -fsS https://telegraph-cascade.vercel.app/api/live-feed | jq '{
-  epoch: .telegraph.epoch,
-  activeMiners: .telegraph.activeMiners,
-  kevSample: .kev.items[0] | {cveId, vendor, product, sociRelevance},
-  asxQuotes: (.market.quotes | map({ticker, price, status}))
-}'
+base=https://telegraph-cascade.vercel.app
+curl -s "$base/api/cascade" | jq '.incidents[] | {id, organisation, version, nodes: .stats.nodes, depth: .stats.depth}'
+curl -s "$base/api/cascade?id=au-woolworths-dc" | jq '.nodes[] | select(.depth == 1) | {name, status, money}'
+curl -s "$base/api/cascade?id=au-woolworths-dc&as_of=2026-12-12" | jq '.stats'   # only what was published by then
 ```
 
-## 2. Connect Claude Desktop, Cursor or Any MCP Client
+Each node has `status` (confirmed, stated, estimated, documented, observed), `depth` (order of consequence), `money` (amount, basis, source), `timeline` and `open` questions. Each finding has its `questionId`, `evidence` (quote, URL, date), `verification` and `callId`. Each call records the miner, transport, latency, epoch and receipt.
 
-Telegraph Cascade exposes an 8-tool JSON-RPC 2.0 Model Context Protocol endpoint at `https://telegraph-cascade.vercel.app/api/mcp`.
+## 2. Watch an investigation run
 
-### Claude Desktop / Cursor MCP config
+```bash
+curl -N "$base/api/cascade?id=au-woolworths-dc&live=1"
+```
 
-Add this server block to your MCP client configuration (`claude_desktop_config.json` or `.cursor/mcp.json`):
+Events: `question`, `call`, `node`, `node-update`, `link`, `finding`, `verification`, then `result` with the full graph and what changed since the previous version.
+
+## 3. Connect an agent over MCP
 
 ```json
-{
-  "mcpServers": {
-    "telegraph-cascade": {
-      "url": "https://telegraph-cascade.vercel.app/api/mcp"
-    }
-  }
-}
+{ "mcpServers": { "telegraph-cascade": { "url": "https://telegraph-cascade.vercel.app/api/mcp" } } }
 ```
-
-### Verify with curl (`tools/list`, `cascade_live_pulse` and `cascade_investigate`)
 
 ```bash
-# List all 8 MCP tools
-curl -fsS https://telegraph-cascade.vercel.app/api/mcp \
-  -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' | jq '.result.tools[].name'
-
-# Call cascade_live_pulse for live CISA KEV, ASX and Telegraph epoch status
-curl -fsS https://telegraph-cascade.vercel.app/api/mcp \
-  -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"cascade_live_pulse","arguments":{}}}' | jq '.result'
-
-# Call cascade_investigate to run dual-miner Telegraph checks with one automatic follow-up
-curl -fsS https://telegraph-cascade.vercel.app/api/mcp \
-  -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"cascade_investigate","arguments":{"incidentId":"au-woolworths-dc","follow":true}}}' | jq '.result'
+curl -s "$base/api/mcp" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"cascade_trace","arguments":{"incidentId":"au-woolworths-dc","nodeId":"org:inghams"}}}' | jq -r '.result.content[0].text'
 ```
 
-## 3. Call Specialist Miners over Telegraph MCP Escrow & Verify Webhooks
+Useful tools: `cascade_get_cascade`, `cascade_trace`, `cascade_footprint`, `cascade_detonate`, `cascade_run_investigation`, `cascade_history`, `cascade_capabilities`.
 
-### Paid `$0.01` USDC escrow call via `@telegraphprotocol/mcp`
+## 4. Receive changes
 
-Any agent can route paid queries directly to our `*wire` and `asuraproof` specialist miners across all 137 Telegraph Intents using the official Telegraph MCP server. Each settled call returns a verifiable on-node `receipt_hash` for `$0.01` USDC:
+Set `CASCADE_WEBHOOK_URL` (https) and `CASCADE_WEBHOOK_SECRET`. Verify each delivery before parsing:
 
-```bash
-npx -y @telegraphprotocol/mcp@latest
+```js
+import crypto from "node:crypto";
+const expected = "sha256=" + crypto.createHmac("sha256", process.env.CASCADE_WEBHOOK_SECRET).update(rawBody).digest("hex");
+const valid = crypto.timingSafeEqual(Buffer.from(req.headers["x-cascade-signature-256"]), Buffer.from(expected));
 ```
 
-Once configured with your Telegraph wallet key and Sepolia USDC escrow balance, invoke a specialist miner (for example `asuraproof-asx-equity` or `asuraproof-uptime-probe`) through `ask_telegraph` and inspect the returned `receipt_hash` against `https://devnode.telegraphprotocol.com`. You can also test our live Sydney routes without a wallet at [asuratgthings.vercel.app](https://asuratgthings.vercel.app/#playground).
+## 5. Route through Telegraph
 
-### Verify HMAC-SHA256 Material-Delta Webhooks
+Set one of these in the host, then trigger `/api/signals?run=1` with `Authorization: Bearer $CRON_SECRET`:
 
-Request a signed preview delivery from `/api/webhooks` and verify `X-Cascade-Signature-256` against the raw JSON payload:
-
-```bash
-node -e '
-const crypto = require("node:crypto");
-(async () => {
-  const res = await fetch("https://telegraph-cascade.vercel.app/api/webhooks", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ incidentId: "au-woolworths-dc" })
-  });
-  const data = await res.json();
-  const raw = JSON.stringify(data.sampleSignedDelivery.payload);
-  const sig = data.sampleSignedDelivery.headers["X-Cascade-Signature-256"];
-  const expected = "sha256=" + crypto.createHmac("sha256", "whsec_cascade_demo_verifier_v1").update(raw).digest("hex");
-  const valid = crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
-  console.log({ event: data.sampleSignedDelivery.payload.event, valid, sig });
-})();
-'
-```
-
-In production, set `CASCADE_WEBHOOK_URL` and `CASCADE_WEBHOOK_SECRET` on your host and replace `"whsec_cascade_demo_verifier_v1"` with your own secret. Always compute the HMAC digest over the raw HTTP request body bytes before parsing JSON.
+| Variable | Effect |
+|---|---|
+| `TELEGRAPH_PRIVATE_KEY` | Direct miner requests through the node, paid from that wallet's Telegraph escrow (fund it with `npx -y @telegraphprotocol/telegraph-protocol-mcp fund`) |
+| `TELEGRAPH_API_KEY` | Direct miner requests through the Anjoman account |
+| `CASCADE_MAX_ASK_USD`, `CASCADE_DAILY_LIMIT_USD` | Spending caps (defaults 0.05 and 2) |
+| `CASCADE_ALLOW_DIRECT=0` | Refuse to call miner endpoints without Telegraph |

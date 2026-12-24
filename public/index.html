@@ -1,44 +1,53 @@
 <!doctype html>
-<!-- SPDX-License-Identifier: LicenseRef-zkasuran-SAND-1.0 -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 <html lang="en-AU">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Telegraph Cascade | Australian incident map</title>
+    <meta name="theme-color" content="#06111e" />
+    <title>Telegraph Cascade | Australian cyber impact intelligence</title>
     <meta
       name="description"
-      content="Trace the impact of Australian cyber incidents on your suppliers and services. Follow the evidence or test a disruption."
+      content="Follow an Australian cyber incident through every organisation, industry, region and market it reaches, with the evidence and the Telegraph miner behind each step."
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script src="/theme-init.js"></script>
     <link rel="preload" as="font" crossorigin href="/fonts/Geist-Variable.woff2" type="font/woff2" />
+    <link rel="preload" as="image" href="/data/relief.webp" type="image/webp" />
     <link rel="stylesheet" href="/styles.css" />
-    <link rel="stylesheet" href="/atlas.css" />
   </head>
   <body>
-    <header class="site-header">
-      <a href="/live" class="brand"
-        ><img src="/favicon.svg" alt="" width="35" height="35" />Telegraph <span>Cascade</span></a
+    <a class="skip" href="#right">Skip to the brief</a>
+    <header class="topbar">
+      <a href="/live" class="brand" aria-label="Telegraph Cascade home"
+        ><img src="/favicon.svg" alt="" width="30" height="30" /><span>Telegraph <b>Cascade</b></span></a
       >
-      <nav id="primary-nav" aria-label="Workspace"></nav>
-      <div class="actions">
-        <a href="/footprint" class="btn outline" id="profile" aria-label="My footprint"
-          ><span>My footprint</span></a
-        >
-        <button id="theme-toggle" class="square" aria-label="Toggle dark theme"></button>
-        <button
-          id="mobile-nav-btn"
-          class="square"
-          aria-label="Navigation"
-          aria-expanded="false"
-          aria-controls="primary-nav"
-        ></button>
+      <nav class="modes" id="modes" aria-label="Mode"></nav>
+      <nav class="views" id="views" aria-label="Views"></nav>
+      <div class="top-actions">
+        <button class="pill search-btn" id="search-btn" type="button"></button>
+        <span class="net" id="net" aria-live="polite"></span>
+        <button class="icon-btn" id="theme-toggle" type="button" aria-label="Toggle dark theme"></button>
+        <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Menu" aria-expanded="false"></button>
       </div>
     </header>
-    <main id="view-root" tabindex="-1"><p class="notice">Loading the Australian incident map…</p></main>
-    <footer id="ticker"></footer>
-    <dialog aria-labelledby="popup-title"><div id="popup"></div></dialog>
+    <main id="app" data-route="live">
+      <div id="stage-host"></div>
+      <div class="map-ui" id="map-ui"></div>
+      <section class="sheet" id="sheet" data-tab="right" aria-label="Panels">
+        <div class="sheet-head" id="sheet-head">
+          <button class="sheet-grip" type="button" aria-label="Resize panel"><i></i></button>
+          <div class="sheet-tabs" id="sheet-tabs" role="tablist"></div>
+        </div>
+        <aside class="panel left" id="left" tabindex="0" aria-label="Incidents and controls"></aside>
+        <aside class="panel right" id="right" tabindex="0" aria-label="Brief"></aside>
+      </section>
+      <footer class="timeline" id="timeline"></footer>
+    </main>
+    <dialog id="palette" aria-label="Search"><div id="palette-body"></div></dialog>
+    <dialog id="modal" aria-labelledby="popup-title"><div id="popup"></div></dialog>
     <div class="toast" role="status" hidden></div>
+    <noscript><p class="notice">Telegraph Cascade needs JavaScript to draw the map. The API works without it: /api/cascade</p></noscript>
     <script src="/data/cascade-seed.js"></script>
     <script type="module" src="/app.js"></script>
   </body>
