@@ -1,233 +1,141 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: Apache-2.0
+// REST and MCP contract tests against the saved cascades. No network unless CASCADE_LIVE=1.
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { Readable } from "node:stream";
 
+import cascadeHandler from "../api/cascade.js";
 import incidentsHandler from "../api/incidents.js";
-import investigateHandler from "../api/investigate.js";
 import detonateHandler from "../api/detonate.js";
 import footprintHandler from "../api/footprint.js";
-import marketHandler from "../api/market.js";
-import liveFeedHandler from "../api/live-feed.js";
 import mcpHandler from "../api/mcp.js";
 import webhooksHandler from "../api/webhooks.js";
 import { computeBrierMetrics } from "../api/_lib/cascade-data.js";
+import { deliverChanges } from "../api/_lib/cycle.js";
 
-async function callHandler(handler, { method = "GET", url = "/", body = null } = {}) {
+async function call(handler, { method = "GET", url = "/", body = null } = {}) {
   const chunks = body ? [Buffer.from(typeof body === "string" ? body : JSON.stringify(body))] : [];
   const req = Object.assign(Readable.from(chunks), { method, url, headers: {} });
-  let statusCode = 200;
+  let raw = "";
   const headers = {};
-  let rawOut = "";
-  const res = {
-    get statusCode() {
-      return statusCode;
-    },
-    set statusCode(v) {
-      statusCode = v;
-    },
-    setHeader(k, v) {
-      headers[k.toLowerCase()] = v;
-    },
-    end(chunk = "") {
-      rawOut += String(chunk);
-    },
-  };
+  const res = { statusCode: 200, setHeader: (k, v) => (headers[k.toLowerCase()] = v), write: (c) => (raw += c), end: (c = "") => (raw += c) };
   await handler(req, res);
-  return { statusCode, headers, json: JSON.parse(rawOut) };
+  return { status: res.statusCode, headers, json: raw && raw[0] === "{" ? JSON.parse(raw) : raw };
 }
+const mcp = async (name, args, id = 1) => {
+  const r = await call(mcpHandler, { method: "POST", body: { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } } });
+  return r.json.error ? r.json : JSON.parse(r.json.result.content[0].text);
+};
 
-async function main() {
-  // 1. Brier score excludes unresolved predictions and computes exact mean squared error
-  const b = computeBrierMetrics([
-    { probability: 0.9, outcome: 1 },
-    { probability: 0.2, outcome: 0 },
-    { probability: 0.65, outcome: null },
-  ]);
-  assert.equal(b.resolvedCount, 2);
-  assert.equal(b.unresolvedCount, 1);
-  assert.equal(b.brierScore, 0.025);
+// Cascade index and graph
+const index = await call(cascadeHandler, { url: "/api/cascade" });
+assert.equal(index.status, 200);
+assert.equal(index.json.incidents.filter((i) => !i.discovered).length, 6);
+assert.ok(index.json.incidents.filter((i) => i.discovered).every((i) => i.version && /ASX/.test(i.summary)), "discovered incidents rest on an ASX notice");
+assert.ok(index.json.incidents.every((i) => i.version && i.stats.nodes > 0));
+assert.ok(index.json.capabilities.length >= 6 && index.json.capabilities.every((m) => m.id && m.slug && m.builder && !m.direct));
+assert.ok(index.json.gaps.length >= 3);
 
-  // 2. /api/incidents full graph + validation + zero-lookahead replay
-  const allInc = await callHandler(incidentsHandler, { url: "/api/incidents" });
-  assert.equal(allInc.statusCode, 200);
-  assert.equal(allInc.json.incidents.length, 6);
+const wow = await call(cascadeHandler, { url: "/api/cascade?id=au-woolworths-dc" });
+assert.equal(wow.status, 200);
+const g = wow.json;
+assert.equal(g.schema, "cascade/1");
+assert.ok(g.nodes.length >= 20 && g.links.length >= 20 && g.findings.length >= 40);
+assert.ok(g.nodes.some((n) => n.name === "Inghams" && n.status === "confirmed" && n.money.some((m) => m.low === 10 && m.high === 20)));
+assert.ok(g.calls.every((c) => c.transport && typeof c.routedThroughTelegraph === "boolean"));
+for (const l of g.links) assert.ok(l.evidence?.length || l.findingIds?.length, `unsupported link ${l.relation}`);
+for (const f of g.findings.filter((x) => x.kind !== "method")) assert.ok(f.status && f.questionId !== undefined, f.statement);
 
-  const badId = await callHandler(incidentsHandler, { url: "/api/incidents?id=../../etc/passwd" });
-  assert.equal(badId.statusCode, 400);
+// Replay: nothing published after the cut-off
+const early = await call(cascadeHandler, { url: "/api/cascade?id=au-woolworths-dc&as_of=2026-12-09" });
+assert.equal(early.status, 200);
+assert.ok(early.json.findings.every((f) => f.publishedAt <= "2026-12-09"));
+assert.ok(early.json.nodes.length < g.nodes.length);
+assert.equal(early.json.nodes.find((n) => n.name === "Inghams")?.status ?? "documented", "documented");
+assert.ok(early.json.nodes.every((n) => (n.money || []).every((m) => (m.publishedAt || "") <= "2026-12-09")));
 
-  const missingId = await callHandler(incidentsHandler, { url: "/api/incidents?id=au-nonexistent-99" });
-  assert.equal(missingId.statusCode, 404);
+// Trace and validation
+const inghams = g.nodes.find((n) => n.name === "Inghams").id;
+const trace = await call(cascadeHandler, { url: `/api/cascade?id=au-woolworths-dc&trace=${encodeURIComponent(inghams)}` });
+assert.equal(trace.json.chain.length, 1);
+assert.equal((await call(cascadeHandler, { url: "/api/cascade?id=../../etc" })).status, 400);
+assert.equal((await call(cascadeHandler, { url: "/api/cascade?id=au-woolworths-dc&as_of=yesterday" })).status, 400);
+assert.equal((await call(cascadeHandler, { url: "/api/cascade?id=au-unknown-incident" })).status, 404);
+const hist = await call(cascadeHandler, { url: "/api/cascade?id=au-woolworths-dc&history=1" });
+assert.equal(hist.json.history[0].version, g.version);
 
-  const replay0 = await callHandler(incidentsHandler, {
-    url: "/api/incidents?id=au-woolworths-dc&replay_step=1",
-  });
-  assert.equal(replay0.statusCode, 200);
-  assert.equal(replay0.json.incident.replaySteps.length, 2, "Zero-lookahead must exclude steps > 1");
-  assert.equal(replay0.json.incident.whatChanged, undefined);
-  assert.deepEqual(replay0.json.mcpReceipts, []);
+// Case files and zero-lookahead replay steps (existing contract)
+const replay1 = await call(incidentsHandler, { url: "/api/incidents?id=au-woolworths-dc&replay_step=1" });
+assert.equal(replay1.json.incident.replaySteps.length, 2);
+assert.equal(replay1.json.incident.whatChanged, undefined);
 
-  // 3. /api/detonate isolates simulation flag across 24h, 7d, 30d
-  const det24 = await callHandler(detonateHandler, {
-    method: "POST",
-    url: "/api/detonate",
-    body: { targetId: "sim-port-mel", durationHours: 24 },
-  });
-  const det7d = await callHandler(detonateHandler, {
-    method: "POST",
-    url: "/api/detonate",
-    body: { targetId: "sim-port-mel", durationHours: 168 },
-  });
-  assert.equal(det24.json.result.simulation, true);
-  assert.equal(det24.json.result.badge, "demo · simulation");
-  assert.ok(det7d.json.result.projectedTotalExposureAudM > det24.json.result.projectedTotalExposureAudM);
+// Detonate: targets, validation, labelled simulation
+const det = await call(detonateHandler, { url: "/api/detonate" });
+assert.equal(det.json.simulation, true);
+assert.ok(det.json.targets.some((t) => t.kind === "provider") && det.json.targets.some((t) => t.kind === "organisation"));
+assert.ok(det.json.targets.some((t) => t.id === "infra:port-of-melbourne" && t.evidence === false));
+assert.equal((await call(detonateHandler, { method: "POST", body: { target: "Telstra", durationHours: 5 } })).status, 400);
+assert.equal((await call(detonateHandler, { method: "POST", body: { target: 7 } })).status, 400);
+const port = await call(detonateHandler, { method: "POST", body: { target: "infra:port-of-melbourne", durationHours: 168, scenario: "worst" } });
+assert.equal(port.json.result.simulation, true);
+assert.equal(port.json.result.nodes.length, 1, "no dependants are drawn without evidence");
+assert.ok(port.json.result.openQuestions.some((q) => /Builder request/.test(q)));
 
-  // 4. /api/footprint maps direct vs indirect SOCI Act exposures
-  const fp = await callHandler(footprintHandler, {
-    method: "POST",
-    url: "/api/footprint",
-    body: {
-      orgName: "Test Supermarkets",
-      states: ["VIC"],
-      sociSectors: ["food-grocery"],
-      dependencies: ["aws-syd"],
-    },
-  });
-  assert.equal(fp.statusCode, 200);
-  assert.ok(fp.json.evaluation.directCount >= 1);
+// Footprint catalogue and input bounds
+const fp = await call(footprintHandler, { url: "/api/footprint" });
+assert.ok(fp.json.catalog.states.includes("QLD"));
+const fpBad = await call(footprintHandler, { method: "POST", body: "[1,2" });
+assert.equal(fpBad.status, 400);
+const fpNames = await call(footprintHandler, { method: "POST", body: { suppliers: ["Inghams"], states: ["VIC"], industries: ["Food, Beverage & Tobacco"] } });
+assert.ok(fpNames.json.routes.some((r) => r.route === "supplier" && r.viaName === "Inghams" && r.chain.length === 1));
+assert.ok(fpNames.json.routes.some((r) => r.route === "region" && r.regions.includes("VIC")));
 
-  // 5. /api/mcp JSON-RPC 2.0 initialize, tools/list and tools/call
-  const mcpInit = await callHandler(mcpHandler, {
-    method: "POST",
-    url: "/api/mcp",
-    body: { jsonrpc: "2.0", id: 1, method: "initialize" },
-  });
-  assert.equal(mcpInit.json.result.serverInfo.name, "telegraph-cascade-mcp");
-  const mcpList = await callHandler(mcpHandler, {
-    method: "POST",
-    url: "/api/mcp",
-    body: { jsonrpc: "2.0", id: 2, method: "tools/list" },
-  });
-  assert.equal(mcpList.json.result.tools.length, 8);
-  assert.ok(mcpList.json.result.tools.some((t) => t.name === "cascade_signals"));
-  assert.ok(mcpList.json.result.tools.some((t) => t.name === "cascade_live_pulse"));
-  const mcpCall = await callHandler(mcpHandler, {
-    method: "POST",
-    url: "/api/mcp",
-    body: {
-      jsonrpc: "2.0",
-      id: 3,
-      method: "tools/call",
-      params: { name: "cascade_list_incidents", arguments: { state: "VIC" } },
-    },
-  });
-  const parsedTool = JSON.parse(mcpCall.json.result.content[0].text);
-  assert.ok(parsedTool.count >= 4);
-  assert.equal(parsedTool.incidents.filter((i) => i.affectedStates.includes("VIC")).length, 1);
-  const asOf = await callHandler(mcpHandler, {
-    method: "POST",
-    body: {
-      jsonrpc: "2.0",
-      id: 4,
-      method: "tools/call",
-      params: { name: "cascade_get_incident", arguments: { incidentId: "au-woolworths-dc", replay_step: 1 } },
-    },
-  });
-  assert.deepEqual(JSON.parse(asOf.json.result.content[0].text).incident, replay0.json.incident);
+// MCP: the same intelligence as the map
+const init = await call(mcpHandler, { method: "POST", body: { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26" } } });
+assert.equal(init.json.result.protocolVersion, "2025-03-26");
+const list = await call(mcpHandler, { method: "POST", body: { jsonrpc: "2.0", id: 2, method: "tools/list" } });
+const names = list.json.result.tools.map((t) => t.name);
+for (const n of ["cascade_get_cascade", "cascade_trace", "cascade_detonate", "cascade_footprint", "cascade_run_investigation", "cascade_capabilities", "cascade_history"]) assert.ok(names.includes(n), n);
+const viaMcp = await mcp("cascade_get_cascade", { incidentId: "au-woolworths-dc" });
+assert.equal(viaMcp.version, g.version);
+assert.equal(viaMcp.nodes.length, g.nodes.length);
+const mcpEarly = await mcp("cascade_get_cascade", { incidentId: "au-woolworths-dc", as_of: "2026-12-09" });
+assert.equal(mcpEarly.nodes.length, early.json.nodes.length);
+const mcpTrace = await mcp("cascade_trace", { incidentId: "au-woolworths-dc", nodeId: inghams });
+assert.equal(mcpTrace.chain.length, 1);
+assert.equal((await mcp("cascade_detonate", { target: "x", durationHours: 5 })).error.code, -32602);
+assert.equal((await mcp("cascade_get_cascade", {})).error.code, -32602);
+assert.equal((await mcp("no_such_tool", {})).error.code, -32601);
+const caps = await mcp("cascade_capabilities", {});
+assert.ok(caps.miners.some((m) => m.slug === "osuwon-footing"));
 
-  // 6. /api/webhooks HMAC-SHA256 cryptographic signature verification
-  const wh = await callHandler(webhooksHandler, {
-    method: "POST",
-    url: "/api/webhooks",
-    body: { incidentId: "au-woolworths-dc" },
-  });
-  const expectedSig =
-    "sha256=" +
-    crypto
-      .createHmac("sha256", "whsec_cascade_demo_verifier_v1")
-      .update(JSON.stringify(wh.json.sampleSignedDelivery.payload))
-      .digest("hex");
-  assert.equal(wh.json.sampleSignedDelivery.headers["X-Cascade-Signature-256"], expectedSig);
-
-  // 7. /api/market live/baked ASX quote feed
-  const mkt = await callHandler(marketHandler, { url: "/api/market" });
-  assert.equal(mkt.statusCode, 200);
-  assert.equal(mkt.json.quotes.length, 8);
-
-  // 7b. /api/live-feed edge-cached autonomous telemetry + MCP cascade_live_pulse
-  const liveFeed = await callHandler(liveFeedHandler, { url: "/api/live-feed" });
-  assert.equal(liveFeed.statusCode, 200);
-  assert.equal(liveFeed.json.ok, true);
-  assert.match(liveFeed.headers["cache-control"] || "", /s-maxage=300/);
-  assert.ok(liveFeed.json.kev.items.length >= 4);
-  assert.equal(liveFeed.json.markets.quotes.length, 5);
-  assert.equal(liveFeed.json.telegraph.miners.length, 4);
-
-  const mcpPulse = await callHandler(mcpHandler, {
-    method: "POST",
-    url: "/api/mcp",
-    body: {
-      jsonrpc: "2.0",
-      id: 5,
-      method: "tools/call",
-      params: { name: "cascade_live_pulse", arguments: {} },
-    },
-  });
-  const parsedPulse = JSON.parse(mcpPulse.json.result.content[0].text);
-  assert.equal(parsedPulse.ok, true);
-  assert.equal(parsedPulse.markets.quotes.length, 5);
-  assert.ok(parsedPulse.kev.items.length >= 4);
-
-  // 8. Direct provider execution and a separate publisher comparison.
-  const inv = await callHandler(investigateHandler, {
-    method: "POST",
-    url: "/api/investigate",
-    body: {
-      incidentId: "au-home-affairs",
-      intent: "SERVER_UPTIME_MONITOR_GENERAL",
-      question:
-        "Check live server availability, TLS reachability and latency of https://immi.homeaffairs.gov.au.",
-    },
-  });
-  assert.equal(inv.statusCode, 200);
-  assert.equal(inv.json.ok, true);
-  assert.equal(inv.json.consensus.providersQueried, 2);
-  assert.ok(inv.json.autonomousFollowUpQuestions.length >= 2);
-
-  const asxInv = await callHandler(investigateHandler, {
-    method: "POST",
-    url: "/api/investigate",
-    body: {
-      incidentId: "au-woolworths-dc",
-      intent: "STOCK_PRICE_ASX_EQUITY",
-      question: "What is the current share price of WOW on the ASX in Australian dollars?",
-    },
-  });
-  assert.equal(asxInv.statusCode, 200);
-  assert.equal(asxInv.json.ok, true);
-  assert.ok(Number(asxInv.json.answer.price_aud) > 0);
-  const checked = await callHandler(investigateHandler, {
-    method: "POST",
-    body: { incidentId: "au-woolworths-dc", sourceKey: "w20" },
-  });
-  assert.equal(checked.json.evaluation.match, true);
-  assert.deepEqual(checked.json.evaluation.regions, {
-    ACT: 1,
-    NT: 1,
-    NSW: 1,
-    VIC: 1,
-    SA: 1,
-    QLD: 1,
-    WA: 0,
-    TAS: 0,
-  });
-
-  console.log(
-    "API, MCP, Brier, Zero-Lookahead Replay, Webhook HMAC and Live Telegraph Miner tests: ALL PASSED",
-  );
-}
-
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
+// Webhooks: signed change sets and the preview sample
+let sent;
+const status = await deliverChanges([{ incidentId: "x", addedNodes: 2 }], { CASCADE_WEBHOOK_URL: "https://receiver.example/hook", CASCADE_WEBHOOK_SECRET: "test-secret" }, async (url, opts) => {
+  sent = { url, ...opts };
+  return new Response(null, { status: 204 });
 });
+assert.equal(status, "delivered");
+assert.equal(sent.redirect, "error");
+assert.equal(sent.headers["x-cascade-signature-256"], "sha256=" + crypto.createHmac("sha256", "test-secret").update(sent.body).digest("hex"));
+assert.equal(await deliverChanges([], { CASCADE_WEBHOOK_URL: "https://r.example", CASCADE_WEBHOOK_SECRET: "k" }), "inactive");
+assert.equal(await deliverChanges([{}], { CASCADE_WEBHOOK_URL: "http://r.example", CASCADE_WEBHOOK_SECRET: "k" }), "invalid destination");
+const wh = await call(webhooksHandler, { method: "POST", body: { incidentId: "au-woolworths-dc" } });
+assert.equal(
+  wh.json.sampleSignedDelivery.headers["X-Cascade-Signature-256"],
+  "sha256=" + crypto.createHmac("sha256", "whsec_cascade_demo_verifier_v1").update(JSON.stringify(wh.json.sampleSignedDelivery.payload)).digest("hex"),
+);
+
+// Brier excludes unresolved forecasts
+const b = computeBrierMetrics([{ probability: 0.9, outcome: 1 }, { probability: 0.2, outcome: 0 }, { probability: 0.65, outcome: null }]);
+assert.deepEqual([b.resolvedCount, b.unresolvedCount, b.brierScore], [2, 1, 0.025]);
+
+if (process.env.CASCADE_LIVE === "1") {
+  const telstra = await call(detonateHandler, { method: "POST", body: { target: "Telstra", durationHours: 24, scenario: "baseline" } });
+  const telstra30 = await call(detonateHandler, { method: "POST", body: { target: "Telstra", durationHours: 720, scenario: "worst" } });
+  assert.ok(telstra30.json.result.stats.exposed > telstra.json.result.stats.exposed, "longer and worse disruptions reach further");
+  assert.ok(telstra.json.result.calls.every((c) => c.miner?.slug === "osuwon-footing"));
+  console.log("Live detonate:", telstra.json.result.stats, telstra30.json.result.stats);
+}
+console.log("API, replay, detonate, footprint, MCP and webhook contract tests: ALL PASSED");
