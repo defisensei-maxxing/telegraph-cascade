@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-zkasuran-SAND-1.0
+// SPDX-License-Identifier: Apache-2.0
 import { INCIDENTS, SHARED_INFRASTRUCTURE, CALIBRATION_LEDGER } from "./records.js";
 export * from "./records.js";
 

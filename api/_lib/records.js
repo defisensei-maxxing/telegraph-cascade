@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-zkasuran-SAND-1.0
+// SPDX-License-Identifier: Apache-2.0
 // Source keys travel with each observation. Dates represent publication days, not event times.
 const newsroom = "https://www.woolworthsgroup.com.au/au/en/our-newsroom/media-releases/latest-news/2026/";
 const investor = "https://www.woolworthsgroup.com.au/content/dam/wwg/investors/asx-announcements/2026/";

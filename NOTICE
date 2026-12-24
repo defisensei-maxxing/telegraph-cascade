@@ -1,0 +1,11 @@
+Telegraph Cascade
+Copyright 2026 zkasuran and Telegraph Cascade contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party components keep their own terms (see DATA-SOURCES.md):
+- Natural Earth map data: public domain
+- Geist and Geist Mono fonts: SIL Open Font License 1.1 (public/fonts/OFL.txt)
+- @noble/curves, @noble/hashes: MIT
+- @vercel/blob, Playwright: Apache-2.0; axe-core: MPL-2.0 (tests only)
+Answers from Telegraph miners are written by their builders and keep their publishers' terms.

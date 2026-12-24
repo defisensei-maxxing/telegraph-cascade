@@ -1,23 +1,36 @@
 # Sources and use
 
+## Intelligence
+
+Cascade does not hold its own intelligence. Each finding comes from a Telegraph miner answer or a public source named on the finding, with its publication date. The miners, their builders and the intents used are listed in the README and returned by `GET /api/cascade` and the MCP tool `cascade_capabilities`. Answers are written by third-party miners and keep their publishers' terms; Cascade quotes short passages with a link to the original.
+
+| Source | Used for | Notes |
+|---|---|---|
+| Organisation notices and ASX announcements | Confirmed effects, figures, affected areas | Read in full by an extraction miner. ASX announcement data is used on the basis stated by the announcements miner's builder. |
+| Osuwon Footing link list and public DNS | Documented relationships, shared providers, outage simulation | A link shows a relationship, not that a disruption passes along it. |
+| Spillway spending records | Displaced demand | Confirmed, estimated and unknown kept apart. |
+| Headline and article search | Leads | A lead is checked against the company's own disclosure before anything is drawn. |
+| ASX listed companies directory (`api/_lib/asx-companies.json`) | Matching names in text to ASX codes, industry group and size | From `asx.api.markitdigital.com`, fetched 24 December 2026. |
+| Wikidata (`api/_lib/places.json`) | Headquarters for map placement | Reviewed entries; CC0. A headquarters is not evidence of where an effect occurred. |
+| Public daily closes (Yahoo Finance chart API) | Investor reaction relative to the S&P/ASX 200 | Interim until a Telegraph miner serves ASX history; labelled "not via Telegraph". |
+| CISA KEV, ASX quotes, Telegraph devnode | Live telemetry | As before. |
+
 ## Cartography
 
-[Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) states: “All versions of Natural Earth raster + vector map data found on this website are in the public domain.”
+[Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) states: "All versions of Natural Earth raster + vector map data found on this website are in the public domain."
 
-`tools/atlas.py` projects the [land](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_land.geojson) and [state](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_admin_1_states_provinces.geojson) layers to the same grid as the [shaded relief](https://naturalearth.s3.amazonaws.com/50m_raster/SR_50M.zip). Offshore lines are decorative contours at equal distances from shore. They do not represent ocean depth.
+`tools/atlas.py` projects the [land](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_land.geojson) and [state](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_admin_1_states_provinces.geojson) layers to the same grid as the [shaded relief](https://naturalearth.s3.amazonaws.com/50m_raster/SR_50M.zip). Offshore lines are decorative contours.
 
 ## Type
 
-Geist and Geist Mono, copyright 2023 Vercel in collaboration with basement.studio. [SIL OFL 1.1](public/fonts/OFL.txt), clause 2: “Original or Modified Versions of the Font Software may be bundled, redistributed and/or sold with any software, provided that each copy contains the above copyright notice and this license.”
+Geist and Geist Mono, copyright 2023 Vercel in collaboration with basement.studio, under the [SIL OFL 1.1](public/fonts/OFL.txt).
 
 ## Evidence and scoring
 
-The case summaries are original descriptions of facts in the linked notices. `api/_lib/records.js` supplies dated source keys for the service rows, branch evidence and replay. The reader can open the original publication from each record. The [CISC overview](https://www.cisc.gov.au/legislation-regulation-and-compliance/soci-act-2018) lists the 11 SOCI sectors. The two additional industry filters sit outside that list.
+The case summaries are original descriptions of facts in the linked notices. `api/_lib/records.js` supplies dated source keys for the case files, replay and the regional forecast. The [CISC overview](https://www.cisc.gov.au/legislation-regulation-and-compliance/soci-act-2018) lists the 11 SOCI sectors.
 
-`s16`, `w17`, `w18` and `w20` are the state-by-state bulletins for 16, 17, 18 and 20 December 2026. The forecast asks whether the next breakdown reports gaps in that region. From the second bulletin onward the model divides prior reports of gaps by total reports through the issue day. The unit is a region at a cutoff. These observations are correlated. `fy` links the Australian Food figures in Appendix Three. `public/data/cascade-mcp-receipts.json` holds the existing recorded runs separately from fresh direct miner readings.
+The regional forecast asks whether the next Woolworths state bulletin reports gaps in each state; the estimate is the share of earlier bulletins reporting gaps there. Brier scores cover resolved forecasts only. Detonate timing uses the days between the first notice and each dependant's first disclosure in saved cascades; these are reference observations, not scored forecasts.
 
 ## Software
 
-`package-lock.json` pins the software inventory. The Vercel SDK and Playwright use Apache-2.0, section 2: “Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.”
-
-axe-core is used in tests under MPL-2.0 section 2.1(a), which permits the recipient to “use, reproduce, make available, modify, display, perform, distribute, and otherwise exploit its Contributions, either on an unmodified basis, with Modifications, or as part of a Larger Work”. Package notices remain in their distributions.
+`package-lock.json` pins the software inventory: `@noble/curves` and `@noble/hashes` (MIT) for EIP-191 signing, `@vercel/blob` and Playwright (Apache-2.0), axe-core (MPL-2.0, tests only).

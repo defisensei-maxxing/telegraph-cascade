@@ -5,100 +5,130 @@
 
 # Telegraph Cascade
 
-[Open the map](https://telegraph-cascade.vercel.app/) · [Watch the walkthrough](docs/cascade-demo.mp4) · [Developer Quickstart](docs/QUICKSTART.md) · [Try it](#try-it) · [Evidence](#evidence) · [API](#api) · [Security](SECURITY.md)
+Follow an Australian cyber incident through every organisation, industry, region and market it reaches. Each step on the map carries its evidence, the question that found it and the Telegraph miner that answered.
 
-![Sydney](https://img.shields.io/badge/Sydney-syd1-087d76) ![Node](https://img.shields.io/badge/Node-24-142038) ![MCP](https://img.shields.io/badge/MCP-JSON--RPC-087d76)
+[Open the map](https://telegraph-cascade.vercel.app/) · [Plan and builder requests](docs/PLAN.md) · [Developer quickstart](docs/QUICKSTART.md) · [Sources](DATA-SOURCES.md) · [Security](SECURITY.md)
 
-See how an Australian cyber incident affects your suppliers and services. Start with the report from the organisation, follow **three orders of consequences** and test how a longer interruption could affect your operations.
+![Node](https://img.shields.io/badge/Node-24-142038) ![MCP](https://img.shields.io/badge/MCP-JSON--RPC-087d76) ![Licence](https://img.shields.io/badge/licence-Apache--2.0-087d76)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/cascade-live-dark.png">
-  <img src="docs/cascade-live-light.png" alt="The Australian impact map with the Woolworths incident brief" width="1280">
-</picture>
+<img src="docs/screens/live-dark.png" alt="Woolworths cascade on the map: suppliers, displaced demand, investor reaction and the brief" width="100%">
 
-## Walkthrough
+| Phone | Detonate | Evidence |
+|---|---|---|
+| <img src="docs/screens/phone-sheet.png" alt="Phone layout with the map above a bottom sheet" width="260"> | <img src="docs/screens/detonate-dark.png" alt="Simulated 30-day Telstra disruption" width="420"> | <img src="docs/screens/inspector-light.png" alt="Inghams inspector with money, chain and quotes" width="420"> |
 
-[Watch the 80-second live walkthrough (1080p MP4)](docs/cascade-demo.mp4) covering the Australian incident map, Autonomous Signal Pulse, dual-miner Telegraph checks, Detonate 24h/7d/30d propagation, Follow the Money ASX quotes, SOCI Act 2018 My Footprint and Brier calibration with recorded MCP receipts.
+## What it does
 
-[![Telegraph Cascade live walkthrough poster](docs/cascade-demo-poster.png)](docs/cascade-demo.mp4)
+Cascade starts from one incident and keeps asking questions. Every answer that names a new organisation, figure or relationship becomes the next question.
 
-## Try it
+1. **Discover.** The monitor reads Australian cyber headlines through Telegraph. A company becomes a candidate incident only when its own ASX announcement confirms a cyber incident.
+2. **Establish.** The organisation's dated notices and its ASX announcements, read in full by an extraction miner, give confirmed facts, figures and the affected areas.
+3. **Expand.** Documented supplier and customer links, displaced demand, investor reaction and shared infrastructure are requested from specialist miners.
+4. **Follow.** Every organisation shown to be affected becomes a new starting point. Companies named in coverage are checked against their own disclosures before they appear on the map.
+5. **Verify.** Quotes are re-read from the original document by a second miner. Prices are cross-checked against an independent price miner.
+6. **Keep history.** Each run is a new version. Earlier versions stay readable, and the change set between versions is signed and sent to webhooks.
 
-| Action | Result |
+The Woolworths cascade, from saved live runs: Woolworths' $180M sales impact (its ASX notice), Inghams' $10M to $20M earnings estimate and its withdrawn guidance (Inghams' ASX notice, quote matched), Endeavour Group's affected systems (its ASX notice), Coles' $360M estimated gain (Coles via ABC), possible beneficiaries named by an analyst, investor reaction relative to the S&P/ASX 200, the wholesale customers and poultry sector that Inghams itself names, and the providers these organisations share in public DNS.
+
+## Evidence on the map
+
+| Status | Meaning | On the map |
+|---|---|---|
+| Confirmed | The organisation itself, or the origin, published the effect | Solid node, ring |
+| Named in disclosure | A company's own notice names this group as affected; size not stated | Rounded square |
+| Estimate | A named source (company or analyst) estimated it | Dashed outline |
+| Documented link | A public document records the relationship; no source states an effect | Hollow node, dotted line |
+| Observed | Market data or public DNS when read | Square or diamond |
+| Simulation | Detonate only, always labelled | Violet, banner on the map |
+
+Colour shows the order of consequence (origin, 1st, 2nd, 3rd, 4th+). Halo size shows a quantified amount: red for losses, green for estimated gains. Moving dashes show the direction consequences travel. A loss at one organisation is never counted as a gain at another, a shared provider is exposure rather than evidence of a common attack, and probabilities are shown only where a scored model exists (Forecast scores). Everything else says "not estimated".
+
+## Modes
+
+| Route | What you can do |
 |---|---|
-| Select Woolworths Group, then Suppliers & logistics | Read the supplier response and open the dated source. |
-| Open Autonomous Signal Pulse in Overview | Inspect live CISA KEV advisories, core ASX quotes and Telegraph epoch and miner status. |
-| Change Baseline to Worst case | Compare gross online sales at the selected horizon. Click the number for inputs. |
-| Open Signal stream and Check on Telegraph | Compare a new extraction with the publisher. Expand the follow-up to see the next question. |
-| Select Australia Post | See why a data breach can leave deliveries running. |
-| Open Replay | Move through notices in publication order. |
+| Live `/live` | Explore the cascade, select any node for its chain, money, quotes, verification and the calls behind it. Best, baseline and worst case change which unconfirmed consequences count; confirmed facts stay fixed. Run the investigation now and watch the map grow as answers stream in. |
+| Detonate `/detonate` | Simulate a 24-hour, 7-day or 30-day disruption of a shared provider (AWS Sydney, Akamai, Microsoft...) or an organisation (Telstra, Australia Post...). Dependants come from evidence; timing comes from how real cascades unfolded (for example Endeavour disclosed 6 days after Woolworths, Inghams 11). Paste contract terms to compute what is owed at each length. Port of Melbourne shows that no evidence exists yet instead of drawing guesses. |
+| Replay `/replay` | Drag or play the timeline. Nodes, statuses, money, investor reaction and shaded regions change to what was published by that day only. |
+| Follow the money `/money` | Losses, displaced demand and investor reaction across the cascade, each with its basis and source. |
+| My footprint `/footprint` | Name your suppliers, customers, domain, regions and industries. Cascade finds every route a cascade could take to reach you, including through shared providers you never chose together, and draws it on the map. |
+| Forecast scores `/calibration` | Brier scores for resolved forecasts. Unresolved forecasts stay open. |
+| Developers `/developers` | REST, streaming, MCP and webhook examples, the miners in use and the capabilities still missing. |
 
-## Evidence
+Layouts: phones and portrait tablets get a bottom sheet with snap points over a full-height map; landscape phones get a side sheet; tablets and laptops get collapsible panels; large screens get wider panels. The map switches between geography and rings by order of consequence with an animated morph. Motion follows `prefers-reduced-motion`.
 
-| Surface | Interpretation |
-|---|---|
-| Live | Six case files assembled from public statements and dated reporting. Monitoring priority is an editorial judgement. State capitals represent regions. Curves group consequences by order. |
-| Signal stream | Daily scheduled checks of the six files plus the regional supply bulletin. Discovery reads Woolworths service updates. Direct Telegraph requests carry runtime provider identities and registration state. |
-| Source text matched | A separate read of the cited publisher matches the miner's URL, title and relevant text. This validates extraction of a statement, not the underlying assertion. Title-only results stay open. |
-| Receipts | Seven recorded MCP calls. A receipt documents a request. Invoice and inventory requests used example inputs. |
-| Scenarios | Simulations. The Woolworths illustration uses $3,575M pickup plus $5,138M delivery sales across 364 days in FY26 Australian Food. Gross channel exposure is not lost profit. Other cases show planning windows. |
-| Detonate | Hypothetical cost inputs and backlog multipliers. The three disruption templates stay separate from the evidence ledger. |
-| Forecast scores | Historical frequency backtest on regional supply notices. Score only resolved rows. A later complete matched bulletin can settle pending forecasts and start the next round. |
-| Money | ASX quotes show per-row feed status. A peer's daily movement is context, not evidence of transferred demand. |
-| Footprint | The browser retains the organisation name and sends selected regions, sectors and dependencies. A match guides follow-up. |
+## Telegraph integration
 
-```mermaid
-flowchart LR
-  Publishers --> Monitor
-  Monitor -->|Question| Miners[Telegraph miners]
-  Miners --> Compare
-  Publishers -->|Separate read| Compare
-  Compare -->|Changed evidence| History[(Private Blob)]
-  History --> Map
-  History --> REST
-  History --> MCP
-  Compare -->|Signed changes| Receiver
-```
+Every intelligence request goes through `api/_lib/telegraph.js` as a **Telegraph direct miner request**:
+
+| Server setting | Transport | Path |
+|---|---|---|
+| `TELEGRAPH_PRIVATE_KEY` (funded escrow wallet) | `telegraph-escrow` | `POST {TELEGRAPH_URL}/engine/v1/ask/{miner}`; the 402 escrow challenge is signed (EIP-191) and the ask is sent again with `X-PAYMENT` |
+| `TELEGRAPH_API_KEY` (Anjoman key) | `telegraph-key` | `POST {TELEGRAPH_API_URL}/engine/ask/{miner}`, paid by the account |
+| neither | `direct-endpoint` | the miner's registered endpoint, labelled "not via Telegraph" on every finding |
+
+A miner that is still pending validation cannot be routed by the node yet; Cascade then asks its registered endpoint and records the fallback reason. `CASCADE_MAX_ASK_USD` (default 0.05) and `CASCADE_DAILY_LIMIT_USD` (default 2) cap spending. The signing was checked against viem and against the live node, which accepted the signed escrow header and refused only for the empty balance of an unfunded test wallet.
+
+**The saved snapshots in `public/data/cascades` were produced without Telegraph credentials, so their calls show `direct-endpoint`.** Set one of the keys above in the host and the scheduled cycle and "Investigate now" route through Telegraph, with receipts and costs in each call record.
+
+### Miners in use
+
+| Capability | Miner | Builder | Used for |
+|---|---|---|---|
+| Documented links, shared DNS providers, outage simulation, replay records | #7039 `osuwon-footing` | ace-coderr | Supply chain expansion, infrastructure layer, Detonate, Footprint |
+| Where spending moved | #7083 `spillway` | Spillway | Displaced demand and beneficiaries |
+| ASX continuous disclosure | #7054 `asx-announcements` | AdversarialEval | Confirming effects, discovery |
+| Document text | #5230 `zk-docgraph` | zkasuran | Reading notices in full, quote verification |
+| ASX price | #7052 `truvian-asx-price` | Truvian | Price cross-check |
+| Headlines | #7065 `truvian-news-headlines` | Truvian | Discovery, media leads |
+| Article search | #6762 `countersign-intel` | Countersign | Leads to check |
+| Contract and regulator consequences | #7040 `sensei-disruption-cost` | defisensei-maxxing | Detonate contract results |
+
+Capabilities still missing are listed in [docs/PLAN.md](docs/PLAN.md) and in the product.
 
 ## API
 
-For a copy-pasteable 3-command setup covering `/api/live-feed`, Claude Desktop / Cursor MCP config, paid `*wire` and `asuraproof` escrow receipts and HMAC-SHA256 webhook verification, see [docs/QUICKSTART.md](docs/QUICKSTART.md).
-
-Run `npm ci` with Node 24. Use `npm run dev` for the local desk at `http://127.0.0.1:4972`. `npm run build` refreshes the offline snapshot. Run `bash verify.sh` for the release checks with Chrome installed.
-
 ```bash
 base=https://telegraph-cascade.vercel.app
-curl -fsS "$base/api/incidents?id=au-woolworths-dc&replay_step=1"
-curl -fsS "$base/api/investigate" -H 'Content-Type: application/json' \
-  -d '{"incidentId":"au-woolworths-dc","follow":true}'
-curl -fsS "$base/api/mcp" -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"cascade_signals","arguments":{}}}'
+curl -s "$base/api/cascade"                                        # incidents, versions, discovered, miners, gaps
+curl -s "$base/api/cascade?id=au-woolworths-dc&as_of=2026-12-15"     # what was published by that date
+curl -s "$base/api/cascade?id=au-woolworths-dc&trace=org:inghams"    # chain of evidence to one node
+curl -N "$base/api/cascade?id=au-woolworths-dc&live=1"               # run now, server-sent events
+curl -s "$base/api/detonate" -H 'content-type: application/json' -d '{"target":"Telstra","durationHours":720,"scenario":"worst"}'
+curl -s "$base/api/footprint" -H 'content-type: application/json' -d '{"domain":"example.com.au","suppliers":["Inghams"],"states":["QLD"]}'
+curl -s "$base/api/mcp" -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
-| Endpoint | Inputs |
+| Endpoint | Purpose |
 |---|---|
-| `GET /api/incidents` | Optional `id`, `scenario` or `replay_step` with an ID. Replay returns only the requested prefix. |
-| `POST /api/investigate` | `incidentId`, optional `sourceKey` for a case notice and `follow` for one follow-up. Default `CONTENT_EXTRACTION_GENERAL`. `STOCK_PRICE_ASX_EQUITY` accepts a case ticker. |
-| `GET /api/signals` | Recent checks, previous readings and calibration. Page with `offset` from `nextOffset`. |
-| `GET /api/live-feed` | Edge-cached (`s-maxage=300`) live CISA KEV advisories, core ASX quotes and Telegraph epoch and specialist miner status. Also exposed via MCP tool `cascade_live_pulse`. |
-| `POST /api/footprint` | `states`, `sociSectors` and `dependencies` arrays using the catalog in `/api/incidents`. |
-| `POST /api/detonate` | `targetId`, `durationHours` (24, 168 or 720) and optional `customOrg`. |
-| `GET /api/market` | Watchlist, issuer context and saved quotes on feed failure. |
-| `GET /api/mcp` | Tool schemas. Send `initialize`, `tools/list` or `tools/call` over JSON-RPC POST. |
-| `POST /api/webhooks` | Signed demonstration payload for `incidentId`. |
+| `GET /api/cascade` | Index, `?id=` cascade, `&as_of=` replay, `&trace=` chain, `&history=1` versions, `&version=` an earlier version, `&live=1` streamed run |
+| `GET/POST /api/detonate` | Targets, scenarios and observed lags; run a labelled simulation |
+| `POST /api/footprint` | Routes from cascades to your organisation |
+| `POST /api/mcp` | 16 tools, including `cascade_get_cascade`, `cascade_trace`, `cascade_run_investigation`, `cascade_detonate`, `cascade_footprint`, `cascade_history` |
+| `GET /api/signals?run=1` | Scheduled cycle (cron secret): discovery, re-investigation, versions, signed webhooks |
+| `GET /api/incidents`, `/api/signals`, `/api/live-feed`, `/api/market`, `/api/investigate`, `/api/webhooks` | Case files, notice monitor, live telemetry, quotes, notice checks, signed sample |
 
-### Monitoring
+Webhooks: set `CASCADE_WEBHOOK_URL` (https) and `CASCADE_WEBHOOK_SECRET`. Each cycle posts `cascade.changed` with new organisations, status changes and new findings per incident, signed as `X-Cascade-Signature-256: sha256=<HMAC-SHA256 of the raw body>`.
 
-Vercel schedules `/api/signals?run=1` in the 05:00 UTC hour. Link a private Blob store and set `CRON_SECRET` in the host. To receive changes, configure `CASCADE_WEBHOOK_URL` and `CASCADE_WEBHOOK_SECRET` on the server. Check `X-Cascade-Signature-256` against `sha256=` plus the HMAC-SHA256 hex digest of the raw POST body. Deduplicate by event version. The sample key is for the preview endpoint only.
+## Run and test
 
-### Project layout
+```bash
+npm ci
+npm run dev                  # http://127.0.0.1:4972 with production headers
+node tools/bake_cascades.mjs # re-run every investigation and save the snapshots
+bash verify.sh               # unit, contract, evidence ledger and browser gates (CASCADE_OFFLINE=1 skips live calls)
+```
 
-`public/` contains the desk, map layers and saved receipts. `api/_lib/` holds dated records, replay, history and models. `tools/` contains the atlas generator, snapshot builder and browser checks. See [data sources](DATA-SOURCES.md) for terms and methodology.
+`api/_lib/telegraph.js` transports and signing · `capabilities.js` miner registry and normalisers · `cascade.js` the autonomous investigation · `detonate.js`, `footprint.js`, `discover.js`, `cycle.js` · `public/core.js` shared projections (as-of, paths, diffs) used by browser and API alike · `public/stage.js` and `layout.js` the map.
 
-### Roadmap
+## Limits
 
-Expand bulletin discovery to additional publishers and collect issuer-specific price histories around each disclosure.
+- Depth follows documented evidence. Today the dependency miner holds 40 public links, so most cascades stop at two or three orders. Frontier nodes say so and the open questions are listed.
+- Investor reaction uses public daily closes until a Telegraph miner serves ASX price history. Calls say "public data, not via Telegraph".
+- Headquarters come from Wikidata and place a node on the map; they are not evidence of where an effect happened. Region shading comes only from the organisation's own notices.
+- Regulator duties need contract terms or facts the obligations miner can match; without them nothing is shown.
+- The schedule runs daily on the current Vercel plan.
 
-### Licence
+## Licence
 
-[Source-Available No-Derivatives](LICENSE) · `LicenseRef-zkasuran-SAND-1.0`. Third-party components retain their terms.
+[Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for third-party terms. Contributions are accepted under the same licence (section 5).
