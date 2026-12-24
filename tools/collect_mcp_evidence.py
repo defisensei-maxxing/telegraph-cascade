@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Execute real paid Telegraph MCP escrow investigations across the 6 Australian Cascade incidents + live ASX quotes."""
+"""Execute real paid Telegraph MCP escrow investigations across the 8 Australian Cascade incidents and live ASX quotes."""
 import json
 import os
 import select
@@ -111,6 +111,54 @@ INVESTIGATIONS = [
         "intent": "MACRO_ECONOMIC_INDICATOR_GENERAL",
         "question": "What was Australia's GDP growth or unemployment rate in 2023 according to World Bank Open Data?",
     },
+    {
+        "incident_id": "au-woolworths-dc",
+        "hop": 3,
+        "role": "ASX Equity Consolidated Quote",
+        "miner": "asuraproof-asx-equity",
+        "intent": "STOCK_PRICE_ASX_EQUITY",
+        "question": "What is the current ASX share price in AUD for WOW?",
+    },
+    {
+        "incident_id": "au-auspost-edi",
+        "hop": 3,
+        "role": "Interstate Express Parcel Rate & ETA",
+        "miner": "asuraproof-express-rate-eta",
+        "intent": "SHIP_RATE_ETA_GENERAL",
+        "question": "Quote express parcel shipping rate and ETA from Sydney NSW 2000 to Brisbane QLD 4000 for a 5 kg parcel (35x25x20 cm).",
+    },
+    {
+        "incident_id": "au-afg-2026-12-23",
+        "hop": 1,
+        "role": "ASX Equity Consolidated Quote",
+        "miner": "asuraproof-asx-equity",
+        "intent": "STOCK_PRICE_ASX_EQUITY",
+        "question": "What is the current ASX share price in AUD for AFG?",
+    },
+    {
+        "incident_id": "au-afg-2026-12-23",
+        "hop": 2,
+        "role": "ACSC-Aligned Cyber IOC & KEV Triage",
+        "miner": "asuraproof-au-cyber-ioc",
+        "intent": "THREAT_INTELLIGENCE_INDICATOR",
+        "question": "Evaluate threat intelligence and CISA KEV status for CVE-2024-3400.",
+    },
+    {
+        "incident_id": "au-pps-2026-12-24",
+        "hop": 1,
+        "role": "ASX Equity Consolidated Quote",
+        "miner": "asuraproof-asx-equity",
+        "intent": "STOCK_PRICE_ASX_EQUITY",
+        "question": "What is the current ASX share price in AUD for PPS?",
+    },
+    {
+        "incident_id": "au-pps-2026-12-24",
+        "hop": 2,
+        "role": "ACSC-Aligned Cyber IOC & KEV Triage",
+        "miner": "asuraproof-au-cyber-ioc",
+        "intent": "THREAT_INTELLIGENCE_INDICATOR",
+        "question": "Evaluate threat intelligence and CISA KEV status for CVE-2024-21887.",
+    },
 ]
 
 ASX_TICKERS = [
@@ -122,6 +170,8 @@ ASX_TICKERS = [
     ("TLS", "Telstra Group Ltd", "Telecommunications & Sovereign Fibre"),
     ("NXT", "NEXTDC Ltd", "Sovereign Data Centres (AU)"),
     ("QUB", "Qube Holdings Ltd", "Ports, Intermodal & Bulk Logistics"),
+    ("AFG", "Australian Finance Group Ltd", "Financial Services & Lending"),
+    ("PPS", "Praemium Ltd", "Wealth Management & Platforms"),
 ]
 
 
@@ -193,11 +243,22 @@ def main():
     asx = fetch_asx_quotes()
     print(f"Fetched {len([q for q in asx if q.get('price_aud')])}/{len(asx)} live ASX quotes!", flush=True)
 
+    existing_by_key = {}
+    if OUT.is_file():
+        try:
+            prev = json.loads(OUT.read_text())
+            for r in prev.get("mcp_investigations") or []:
+                if r.get("receipt_hash"):
+                    existing_by_key[(r.get("incident_id"), r.get("hop"), r.get("miner"))] = r
+        except Exception:
+            pass
+
     receipts = []
     if os.path.isfile(LOCAL_MCP):
         client = McpClient()
         try:
             for item in INVESTIGATIONS:
+                key = (item["incident_id"], item["hop"], item["miner"])
                 t0 = time.time()
                 try:
                     msg = client.rpc("tools/call", {
@@ -214,6 +275,8 @@ def main():
                     txt = "".join(c.get("text", "") for c in res.get("content", []) if isinstance(c, dict))
                     parsed = json.loads(txt)
                     rc = parsed.get("receipt") or {}
+                    if not rc.get("receipt_hash"):
+                        raise ValueError(f"missing receipt_hash: {txt[:160]}")
                     rec = {
                         **item,
                         "executed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -228,6 +291,9 @@ def main():
                     print(f"MCP OK [{item['incident_id']} hop {item['hop']}] {item['miner']} -> {elapsed}s receipt={str(rc.get('receipt_hash'))[:18]}...", flush=True)
                 except Exception as e:
                     print(f"MCP WARN [{item['incident_id']}] {item['miner']}: {e}", flush=True)
+                    if key in existing_by_key:
+                        receipts.append(existing_by_key[key])
+                        print(f"MCP KEEP [{item['incident_id']} hop {item['hop']}] {item['miner']} prior receipt={str(existing_by_key[key].get('receipt_hash'))[:18]}...", flush=True)
                 time.sleep(2)
         finally:
             client.close()
