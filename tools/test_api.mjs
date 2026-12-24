@@ -34,7 +34,7 @@ assert.equal(index.status, 200);
 assert.equal(index.json.incidents.filter((i) => !i.discovered).length, 6);
 assert.ok(index.json.incidents.filter((i) => i.discovered).every((i) => i.version && /ASX/.test(i.summary)), "discovered incidents rest on an ASX notice");
 assert.ok(index.json.incidents.every((i) => i.version && i.stats.nodes > 0));
-assert.ok(index.json.capabilities.length >= 6 && index.json.capabilities.every((m) => m.id && m.slug && m.builder && !m.direct));
+assert.ok(index.json.capabilities.length >= 6 && index.json.capabilities.every((m) => (m.id || m.registered === false) && m.slug && m.builder && !m.direct));
 assert.ok(index.json.gaps.length >= 3);
 
 const wow = await call(cascadeHandler, { url: "/api/cascade?id=au-woolworths-dc" });
@@ -87,9 +87,15 @@ const fp = await call(footprintHandler, { url: "/api/footprint" });
 assert.ok(fp.json.catalog.states.includes("QLD"));
 const fpBad = await call(footprintHandler, { method: "POST", body: "[1,2" });
 assert.equal(fpBad.status, 400);
+// Offline, the grid endpoint is not called; the route must still answer, with the grid marked unknown.
+const realFetch = globalThis.fetch;
+if (process.env.CASCADE_LIVE !== "1") globalThis.fetch = async () => { throw Error("offline"); };
 const fpNames = await call(footprintHandler, { method: "POST", body: { suppliers: ["Inghams"], states: ["VIC"], industries: ["Food, Beverage & Tobacco"] } });
 assert.ok(fpNames.json.routes.some((r) => r.route === "supplier" && r.viaName === "Inghams" && r.chain.length === 1));
 assert.ok(fpNames.json.routes.some((r) => r.route === "region" && r.regions.includes("VIC")));
+assert.equal(fpNames.json.grid.regions[0].region, "VIC1");
+if (process.env.CASCADE_LIVE !== "1") assert.equal(fpNames.json.grid.regions[0].supplyLost, null);
+globalThis.fetch = realFetch;
 
 // MCP: the same intelligence as the map
 const init = await call(mcpHandler, { method: "POST", body: { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26" } } });

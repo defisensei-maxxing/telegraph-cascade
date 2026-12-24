@@ -11,6 +11,7 @@ Cascade does not hold its own intelligence. Each finding comes from a Telegraph 
 | Spillway spending records | Displaced demand | Confirmed, estimated and unknown kept apart. |
 | Headline and article search | Leads | A lead is checked against the company's own disclosure before anything is drawn. |
 | ASX listed companies directory (`api/_lib/asx-companies.json`) | Matching names in text to ASX codes, industry group and size | From `asx.api.markitdigital.com`, fetched 24 December 2026. |
+| AEMO market notices, through the Australian Grid Supply Events endpoint | Footprint power grid route | Region-wide. AEMO does not say which sites lost power. Credited to the Australian Energy Market Operator (AEMO). |
 | Wikidata (`api/_lib/places.json`) | Headquarters for map placement | Reviewed entries; CC0. A headquarters is not evidence of where an effect occurred. |
 | Public daily closes (Yahoo Finance chart API) | Investor reaction relative to the S&P/ASX 200 | Interim until a Telegraph miner serves ASX history; labelled "not via Telegraph". |
 | CISA KEV, ASX quotes, Telegraph devnode | Live telemetry | As before. |

@@ -114,6 +114,7 @@ export const spentToday = () => ({ day: spend.day, usd: Number(spend.usd.toFixed
 // Registration state is read from the node and cached, so provenance shows whether the miner was routable.
 const registrations = new Map();
 export async function registration(minerId, node = config().node) {
+  if (!minerId) return { activation: "not registered", routable: false };
   const hit = registrations.get(minerId);
   if (hit && Date.now() - hit.at < 600_000) return hit.value;
   let value = { activation: "unknown", routable: null };
@@ -269,7 +270,8 @@ const redact = (payload) =>
  */
 export async function ask(miner, payload, { question = "", timeout = 45_000, env = process.env, useCache = true } = {}) {
   const c = config(env);
-  const mode = transport(env);
+  // A capability without a miner id has nothing for the node to route, so it is asked at its own endpoint or not at all.
+  const mode = miner.id ? transport(env) : c.allowDirect ? "direct-endpoint" : "none";
   const request = { method: miner.method || "GET", endpoint: miner.endpoint, payload };
   const key = cacheKey([miner.id, request]);
   if (useCache && cache.has(key) && Date.now() - cache.get(key).at < (miner.ttl || 900) * 1000)
@@ -279,7 +281,7 @@ export async function ask(miner, payload, { question = "", timeout = 45_000, env
   let result,
     used = mode;
   try {
-    if (mode === "none") result = { ok: false, status: 0, error: "Telegraph credentials are not configured" };
+    if (mode === "none") result = { ok: false, status: 0, error: miner.id ? "Telegraph credentials are not configured" : "Not registered on Telegraph, and direct requests are off" };
     else if (mode === "telegraph-key") result = await viaKey(c, miner, request, timeout);
     else if (mode === "telegraph-escrow") result = await viaEscrow(c, miner, request, timeout);
     // A miner that the node cannot route yet (pending validation) is asked at its registered endpoint, labelled as such.
