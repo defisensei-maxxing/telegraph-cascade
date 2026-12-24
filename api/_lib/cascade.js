@@ -82,7 +82,11 @@ export function seedFor(incident) {
   };
 }
 
-export const DEFAULT_LIMITS = { maxCalls: 48, maxDepth: 6, concurrency: 5, budgetMs: 70_000, placeLookups: 24 };
+export const DEFAULT_LIMITS = { maxCalls: 90, maxDepth: 6, concurrency: 5, budgetMs: 70_000, placeLookups: 24 };
+// The shared-infrastructure pass runs after the question queue drains. Its calls and a few seconds are held back, so a
+// long chain of filings checks defers its own questions instead of crowding out the providers layer.
+const INFRA_CALLS = 2;
+const INFRA_MS = 8_000;
 const RELEVANT = /cyber|security incident|data (breach|security)|breach|outage|disrupt|supply|guidance|trading halt|third party|incident|earnings|impact/i;
 const REGULATORS = [
   [/critical infrastructure|ASD|Australian Cyber Security Centre/i, "Australian Signals Directorate", "reg:asd"],
@@ -114,8 +118,8 @@ class Investigation {
       this.onEvent({ type, at: new Date().toISOString(), ...data });
     } catch {}
   }
-  outOfTime() {
-    return Date.now() - this.started > this.limits.budgetMs;
+  outOfTime(reserveMs = 0) {
+    return Date.now() - this.started > this.limits.budgetMs - reserveMs;
   }
 
   node(n) {
@@ -199,7 +203,8 @@ class Investigation {
   }
 
   async call(capability, payload, question) {
-    if (this.callCount >= this.limits.maxCalls || this.outOfTime()) {
+    const infra = question?.capability === "infrastructure";
+    if (this.callCount >= this.limits.maxCalls - (infra ? 0 : INFRA_CALLS) || this.outOfTime(infra ? 0 : INFRA_MS)) {
       question.deferred = true;
       return { ok: false, skipped: "limit", provenance: { error: "Deferred: this run's call limit was reached" } };
     }
@@ -347,7 +352,7 @@ class Investigation {
     });
 
     const running = new Set();
-    while ((this.queue.length || running.size) && !this.outOfTime()) {
+    while ((this.queue.length || running.size) && !this.outOfTime(INFRA_MS)) {
       while (this.queue.length && running.size < this.limits.concurrency) {
         const q = this.queue.shift();
         const job = this.handle(q).finally(() => running.delete(job));

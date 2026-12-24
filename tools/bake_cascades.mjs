@@ -21,7 +21,7 @@ for (const id of ids) {
     continue;
   }
   const t0 = Date.now();
-  const graph = await investigate(inc, { limits: { budgetMs: 120_000, maxCalls: 60 } });
+  const graph = await investigate(inc, { limits: { budgetMs: 120_000, maxCalls: 90 } });
   const file = path.join(out, `${id}.json`);
   const prev = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
   graph.snapshot = { bakedAt: new Date().toISOString(), transport: transport(), previousVersion: prev?.version || null };

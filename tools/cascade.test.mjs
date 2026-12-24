@@ -157,6 +157,17 @@ test("Limits stop the investigation and leave the rest visibly deferred", async 
   assert.ok(g.questions.some((q) => q.status === "deferred"));
 });
 
+test("A chain that uses up the call limit still leaves the shared-provider pass its calls", async () => {
+  // With shops from the rewind the full run makes 16 miner calls, the last one for providers. At 14 the queue used to
+  // spend every call and the providers layer disappeared; now the queue defers its own questions instead.
+  const { g } = await run({ maxCalls: 14 }, { ...SEED, rewind: "acme-2026-12" });
+  assert.ok(g.calls.filter((c) => c.miner).length <= 14);
+  assert.ok(g.questions.some((q) => q.status === "deferred"));
+  const infra = g.questions.filter((q) => q.capability === "infrastructure");
+  assert.ok(infra.length && infra.every((q) => q.status === "answered"));
+  assert.ok(g.nodes.some((n) => n.kind === "provider"));
+});
+
 test("Replay shows only what was published by the chosen day", async () => {
   const { g } = await run();
   const early = projectAsOf(g, "2026-12-04");

@@ -96,7 +96,7 @@ async function call(name, a) {
     case "cascade_run_investigation": {
       const inc = incidentById(a.incidentId);
       if (!inc) throw Object.assign(Error("Unknown incidentId"), { code: -32602 });
-      const graph = await investigate(seedFor(inc), { limits: { budgetMs: 50_000, maxCalls: 40 } });
+      const graph = await investigate(seedFor(inc), { limits: { budgetMs: 50_000, maxCalls: 90 } });
       const saved = await save(graph);
       return { ...summary(graph), change: saved.change };
     }

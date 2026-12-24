@@ -30,7 +30,7 @@ export async function runCycle({ maxCascades = 2, env = process.env, transport =
   const changes = [];
   for (const seed of due) {
     if (Date.now() - started > 70_000) break;
-    const graph = await investigate(seed, { limits: { budgetMs: 35_000, maxCalls: 40 }, env });
+    const graph = await investigate(seed, { limits: { budgetMs: 35_000, maxCalls: 90 }, env });
     const { change, entry } = await save(graph);
     log.push({ step: "investigate", id: seed.id, version: graph.version, nodes: graph.stats.nodes, calls: graph.stats.calls });
     if (fresh && seed.id === fresh.id) {

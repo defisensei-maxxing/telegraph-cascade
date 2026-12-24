@@ -117,7 +117,7 @@ async function stream(req, res, id) {
   write("hello", { id, transport: transport(), at: new Date().toISOString() });
   const seed = inc ? seedFor(inc) : seedFromCandidate(cand);
   const graph = await investigate(seed, {
-    limits: { budgetMs: 60_000, maxCalls: 45 },
+    limits: { budgetMs: 60_000, maxCalls: 90 },
     onEvent: (e) => !closed && write(e.type, e),
   });
   let saved = null;
