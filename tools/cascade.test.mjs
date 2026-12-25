@@ -87,6 +87,18 @@ function network(log) {
       return json({ chart: { result: [{ timestamp: days.map((d) => Date.parse(d + "T00:00:00+11:00") / 1000 - 11 * 3600 + 11 * 3600 - 39600 + 39600), indicators: { quote: [{ close: days.map((_, i) => (index ? 8000 + i * 4 : 10 - i * 0.1)) }] } }] } });
     }
     if (u.host === "telegraph-hub.belgiumcentral.cloudapp.azure.com") return json({ status: "unknown", brief: "No record" });
+    if (u.host === "34-153-169-35.sslip.io")
+      return json({
+        verdict: "Reports due",
+        summary: "Reports due",
+        reporting: {
+          answer: "Due: Other cyber security incident with a relevant impact: ASD, within 72 hours of becoming aware.",
+          deadlines: [
+            { rule: "Security of Critical Infrastructure Act 2018, Part 2B", report_to: "ASD (Australian Cyber Security Centre)", report: "Other cyber security incident with a relevant impact", applies: true, needs: null },
+            { rule: "Privacy Act 1988, Part IIIC (s 26WH, 26WK)", report_to: "OAIC and affected people", report: "Finish assessing a suspected eligible data breach", applies: null, needs: ["whether personal information was accessed, disclosed or lost"] },
+          ],
+        },
+      });
     if (u.host === "www.wikidata.org") return json({ search: [] });
     return json({ error: "unexpected " + url }, 404);
   };
@@ -138,6 +150,18 @@ test("One incident grows into a multi-order cascade, each step on evidence", asy
   assert.equal(g.nodes.find((n) => n.id === g.origin).money[0].low, 12);
 });
 
+test("Every case asks which regulator reports may be due, from the incident facts alone", async () => {
+  const { g } = await run();
+  const asked = g.questions.filter((q) => q.capability === "obligations");
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].status, "answered");
+  assert.equal(asked[0].payload.question, "Acme Foods reported a cyber incident on 2026-12-01. Which regulator reports may be due?");
+  const regulators = g.nodes.filter((n) => n.kind === "regulator");
+  assert.deepEqual(regulators.map((n) => n.id).sort(), ["reg:asd", "reg:oaic"]);
+  assert.ok(regulators.every((n) => n.status === "conditional"), "a duty is never shown as confirmed");
+  assert.deepEqual(g.nodes.find((n) => n.id === "reg:oaic").open, ["Needed to confirm: whether personal information was accessed, disclosed or lost"]);
+});
+
 test("Follow-up questions come from findings, and media leads need a primary source", async () => {
   const { g } = await run();
   const generated = g.questions.filter((q) => q.generatedFrom);
@@ -158,7 +182,7 @@ test("Limits stop the investigation and leave the rest visibly deferred", async 
 });
 
 test("A chain that uses up the call limit still leaves the shared-provider pass its calls", async () => {
-  // With shops from the rewind the full run makes 16 miner calls, the last one for providers. At 14 the queue used to
+  // With shops from the rewind the full run makes 17 miner calls, the last one for providers. At 14 the queue used to
   // spend every call and the providers layer disappeared; now the queue defers its own questions instead.
   const { g } = await run({ maxCalls: 14 }, { ...SEED, rewind: "acme-2026-12" });
   assert.ok(g.calls.filter((c) => c.miner).length <= 14);
