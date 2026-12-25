@@ -360,6 +360,7 @@ export function readSpending(data) {
       linked: !!x.linked_to_incident,
       measure: x.measure || null,
       estimatedBy: x.estimated_by || null,
+      topic: x.topic || null,
       evidence: evidence({ quote: x.quote, url: x.url, publisher: x.publisher, publishedAt: x.published, sourceType: x.source_type }),
       amount: amountOf(x.quote),
     }));
