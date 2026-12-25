@@ -128,7 +128,7 @@ bash verify.sh               # unit, contract, evidence ledger and browser gates
 - Depth follows documented evidence. Today the dependency miner holds 40 public links, so most cascades stop at two or three orders. Frontier nodes say so and the open questions are listed.
 - Investor reaction uses public daily closes until a Telegraph miner serves ASX price history. Calls say "public data, not via Telegraph".
 - Headquarters come from Wikidata and place a node on the map; they are not evidence of where an effect happened. Region shading comes only from the organisation's own notices.
-- Regulator duties need contract terms or facts the obligations miner can match; without them nothing is shown.
+- Regulator duties come from the incident facts. Each one stays conditional and names the fact still needed to confirm it.
 - The schedule runs daily on the current Vercel plan.
 
 ## Licence
