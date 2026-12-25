@@ -354,6 +354,15 @@ class Investigation {
       reason: "Media coverage can name affected organisations before they disclose.",
     });
 
+    this.question({
+      capability: "obligations",
+      text: `Which Australian regulator reports may ${s.display} owe for this incident?`,
+      payload: { question: `${s.name} reported a cyber incident on ${s.start}. Which regulator reports may be due?` },
+      about: this.origin,
+      depth: 0,
+      reason: "Reporting duties follow from who was hit and what happened. Each one names the fact still needed to confirm it.",
+    });
+
     const running = new Set();
     while ((this.queue.length || running.size) && !this.outOfTime(INFRA_MS)) {
       while (this.queue.length && running.size < this.limits.concurrency) {
