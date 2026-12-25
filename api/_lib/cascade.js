@@ -45,7 +45,7 @@ export const SEEDS = {
     consumer: true,
     sector: "Supermarkets",
   },
-  "au-yotpo-retail": { name: "Yotpo", domain: "yotpo.com", rewind: "yotpo-2026-12", sector: "E-commerce software" },
+  "au-yotpo-retail": { name: "Yotpo", domain: "yotpo.com", rewind: "yotpo-2026-12", spending: true, sector: "E-commerce software" },
   "au-bazaarvoice-retail": {
     name: "Bazaarvoice",
     domain: "bazaarvoice.com",
@@ -53,10 +53,10 @@ export const SEEDS = {
     citedShopsOnly: true,
     sector: "E-commerce software",
   },
-  "au-auspost-edi": { name: "Australia Post", domain: "auspost.com.au", sector: "Postal and logistics" },
+  "au-auspost-edi": { name: "Australia Post", domain: "auspost.com.au", consumer: true, sector: "Postal and logistics" },
   "au-home-affairs": { name: "Department of Home Affairs", domain: "homeaffairs.gov.au", sector: "Federal government" },
   "au-bunnings-trade": { name: "Bunnings", asx: "WES", domain: "bunnings.com.au", consumer: true, sector: "Hardware retail" },
-  "au-nab-settlement": { name: "NAB", asx: "NAB", domain: "nab.com.au", sector: "Banking" },
+  "au-nab-settlement": { name: "NAB", asx: "NAB", domain: "nab.com.au", consumer: true, sector: "Banking" },
 };
 
 export function seedFor(incident) {
@@ -69,6 +69,7 @@ export function seedFor(incident) {
     domain: s.domain || null,
     rewind: s.rewind || null,
     consumer: !!s.consumer,
+    spending: !!s.spending,
     citedShopsOnly: !!s.citedShopsOnly,
     sector: s.sector || incident.sector,
     start: incident.reportedAt,
@@ -314,14 +315,16 @@ class Investigation {
         depth: 0,
         reason: why,
       });
-    if (s.consumer)
+    if (s.consumer || s.spending)
       this.question({
         capability: "spending",
         text: `Where did customer spending go after the ${s.name} cyber incident?`,
         payload: { question: `Where did customer spending go after the ${s.name.replace(/ Group$/, "")} cyber incident?` },
         about: this.origin,
         depth: 0,
-        reason: `${s.display} sells to consumers. Displaced demand may move to other businesses.`,
+        reason: s.consumer
+          ? `${s.display} sells to consumers. Displaced demand may move to other businesses.`
+          : `${s.display}'s client shops sell to consumers. Displaced demand may move to other businesses.`,
       });
     if (s.asx) {
       this.marketQuestions(this.origin, s.asx, s.display, 0, why);
@@ -674,7 +677,14 @@ class Investigation {
     if (!r.ok) return { status: "failed", answer: r.provenance.error };
     const sp = readSpending(r.data);
     if (!sp || sp.status !== "evidence") {
-      this.node({ id: this.origin, open: ["Where customer spending moved: no checked record yet."] });
+      // No figure and no gainer published. The miner's own first sentence says so, with its cut-off date, and its
+      // sourced statements (what was hit, what kept running) still go on the record.
+      const lead = String(sp?.brief || "").split(/(?<=\.)\s/)[0];
+      this.node({ id: this.origin, open: [lead || "Where customer spending moved: no checked record yet."] });
+      if (sp) {
+        this.spendingStatements(sp, q, r);
+        this.spendingUnknowns(sp, q);
+      }
       return { status: "unanswerable", answer: sp?.brief || "No record" };
     }
     for (const row of [...sp.confirmed, ...sp.estimated].filter((x) => x.linked && x.phase === "after")) {
@@ -789,6 +799,36 @@ class Investigation {
           });
       }
     }
+    this.spendingStatements(sp, q, r);
+    this.spendingUnknowns(sp, q);
+    return { answer: `${sp.confirmed.length} confirmed and ${sp.estimated.length} estimated spending records` };
+  }
+
+  // Statements the spending miner quotes that are not spending figures: what was hit, what kept running and category
+  // detail such as fresh produce or poultry. Each keeps its quote, link and date, and is drawn on the organisation it
+  // names when that organisation is already on the map.
+  spendingStatements(sp, q, r) {
+    for (const row of sp.statements.filter((x) => x.linked && x.phase === "after" && x.evidence.url && x.evidence.quote)) {
+      const isOrigin = plain(row.company).includes(plain(this.seed.name.replace(/ Group$/, "")));
+      const id = isOrigin || !this.nodes.has(keyOf(row.company)) ? this.origin : keyOf(row.company);
+      // Name the publisher when someone other than the organisation wrote the words.
+      const pub = row.evidence.publisher || "";
+      const by = pub && plain(pub).split(" ")[0] !== plain(row.company).split(" ")[0] ? ` (${pub})` : "";
+      this.finding({
+        kind: "effect",
+        subject: id,
+        statement: `${row.company}${row.topic ? ` (${row.topic})` : ""}: "${row.evidence.quote}"${by}`,
+        status: "stated",
+        publishedAt: row.evidence.publishedAt,
+        evidence: [row.evidence],
+        questionId: q.id,
+        callId: r.provenance.id,
+        verification: { method: "Statement quoted by the spending miner", result: row.evidence.publisher || "Quoted source" },
+      });
+    }
+  }
+
+  spendingUnknowns(sp, q) {
     for (const u of sp.unknown.filter((u) => !this.questions.some((x) => x.text === u)))
       this.questions.push({
         id: "q" + this.questions.length,
@@ -800,7 +840,6 @@ class Investigation {
         reason: "Reported by the spending miner as unknown.",
         answer: "Unresolved until evidence is published.",
       });
-    return { answer: `${sp.confirmed.length} confirmed and ${sp.estimated.length} estimated spending records` };
   }
 
   // 5. ASX continuous disclosure for a company (AdversarialEval ASX announcements). Relevant notices are read in full.

@@ -86,7 +86,16 @@ function network(log) {
       const days = ["2026-11-28", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-08", "2026-12-15"];
       return json({ chart: { result: [{ timestamp: days.map((d) => Date.parse(d + "T00:00:00+11:00") / 1000 - 11 * 3600 + 11 * 3600 - 39600 + 39600), indicators: { quote: [{ close: days.map((_, i) => (index ? 8000 + i * 4 : 10 - i * 0.1)) }] } }] } });
     }
-    if (u.host === "telegraph-hub.belgiumcentral.cloudapp.azure.com") return json({ status: "unknown", brief: "No record" });
+    if (u.host === "telegraph-hub.belgiumcentral.cloudapp.azure.com") {
+      if (!/Acme Foods/.test(u.searchParams.get("question") || "")) return json({ status: "unknown", brief: "No record" });
+      const row = (id, phase, quote, url, published) => ({ id, company: "Acme Foods", phase, basis: "statement", linked_to_incident: true, quote, url, published, publisher: "Acme", source_type: "company_release" });
+      return json({
+        status: "unknown",
+        brief: "Where customer spending went after the Acme Foods cyber incident of 2026-12-01 is unknown: no source read here reports lost sales. What is published: Acme Foods: \"Stores stayed open.\"",
+        statements: [row("acme-open", "after", "Stores stayed open.", "https://acme.example/statement", "2026-12-03"), row("acme-old", "before", "Record sales in spring.", "https://acme.example/spring", "2026-10-01")],
+        unknown: ["Which competitors could take the demand: no source published by this date names one."],
+      });
+    }
     if (u.host === "www.wikidata.org") return json({ search: [] });
     return json({ error: "unexpected " + url }, 404);
   };
@@ -166,6 +175,18 @@ test("A chain that uses up the call limit still leaves the shared-provider pass 
   const infra = g.questions.filter((q) => q.capability === "infrastructure");
   assert.ok(infra.length && infra.every((q) => q.status === "answered"));
   assert.ok(g.nodes.some((n) => n.kind === "provider"));
+});
+
+test("Spending with no published figure keeps the miner's own sentence and its sourced statements", async () => {
+  const { g } = await run({}, { ...SEED, consumer: true });
+  const origin = g.nodes.find((n) => n.id === g.origin);
+  assert.ok(origin.open.some((o) => /^Where customer spending went after the Acme Foods cyber incident of 2026-12-01 is unknown/.test(o)));
+  assert.ok(!origin.open.some((o) => /no checked record yet/.test(o)));
+  const stated = g.findings.filter((f) => f.verification?.method === "Statement quoted by the spending miner");
+  assert.equal(stated.length, 1, "only the statement made after the incident");
+  assert.deepEqual([stated[0].status, stated[0].evidence[0].url, stated[0].publishedAt], ["stated", "https://acme.example/statement", "2026-12-03"]);
+  assert.ok(g.questions.some((x) => x.status === "open" && /Which competitors could take the demand/.test(x.text)));
+  assert.equal(projectAsOf(g, "2026-12-02").findings.some((f) => f.id === stated[0].id), false);
 });
 
 test("Replay shows only what was published by the chosen day", async () => {
