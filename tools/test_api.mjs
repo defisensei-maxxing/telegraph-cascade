@@ -109,6 +109,25 @@ assert.ok(fpNames.json.routes.some((r) => r.route === "supplier" && r.viaName ==
 assert.ok(fpNames.json.routes.some((r) => r.route === "region" && r.regions.includes("VIC")));
 assert.equal(fpNames.json.grid.regions[0].region, "VIC1");
 if (process.env.CASCADE_LIVE !== "1") assert.equal(fpNames.json.grid.regions[0].supplyLost, null);
+assert.equal(fpNames.json.contracts, null, "no contract, no contract result");
+// A pasted contract is asked once, for three lengths. No answer from the miner never hides the routes.
+const fpContract = { suppliers: ["Inghams"], contracts: [{ supplier: "Inghams", terms: "Credit of 5% of the monthly fee per 24 hours." }] };
+globalThis.fetch = async () => { throw Error("offline"); };
+const fpDown = await call(footprintHandler, { method: "POST", body: fpContract });
+assert.equal(fpDown.json.contracts.ok, false);
+assert.ok(fpDown.json.routes.length, "routes survive a silent contract miner");
+let askedFor;
+globalThis.fetch = async (url, opts) => {
+  askedFor = JSON.parse(opts.body);
+  return new Response(
+    JSON.stringify({ suppliers: [{ supplier: "Inghams", scenarios: [{ length: "24 hours", hours: 24, owed: { currency: "AUD", amount: 5000 }, can_terminate: false, lines: ["Service credit: AUD 5,000"] }, { length: "7 days", hours: 168, owed: null, can_terminate: null, lines: [] }], missing: [], assumptions: [] }] }),
+    { status: 200, headers: { "content-type": "application/json" } },
+  );
+};
+const fpOwed = await call(footprintHandler, { method: "POST", body: fpContract });
+assert.deepEqual(askedFor, { contracts: fpContract.contracts, lasts_hours: [24, 168, 720] });
+assert.deepEqual(fpOwed.json.contracts.suppliers[0].lengths[0].owed, { currency: "AUD", amount: 5000 });
+assert.equal(fpOwed.json.contracts.suppliers[0].lengths[1].owed, null, "an amount the miner did not settle stays unknown, never 0");
 globalThis.fetch = realFetch;
 
 // MCP: the same intelligence as the map

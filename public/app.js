@@ -27,7 +27,7 @@ const state = {
   asOf: null,
   playing: null,
   detonate: { target: null, hours: 168, scenario: "baseline", result: null, day: null, targets: null, contract: "" },
-  footprint: { input: normaliseProfile(getStorage("cascade-footprint-v3", {})), result: null, route: null },
+  footprint: { input: normaliseProfile(getStorage("cascade-footprint-v3", {})), result: null, route: null, contract: { supplier: "", terms: "" } },
   live: { running: false, events: [], source: null },
   query: "",
 };
@@ -904,6 +904,22 @@ function footprintForm() {
     f.gridDate = day.value;
     save("cascade-footprint-v3", f);
   };
+  // Contract terms stay in memory only: they are never written to this browser's storage.
+  const c = state.footprint.contract;
+  const supplier = el("input");
+  supplier.type = "text";
+  supplier.maxLength = 80;
+  supplier.placeholder = "Your first supplier, if empty";
+  supplier.value = c.supplier;
+  supplier.setAttribute("aria-label", "Contract supplier");
+  supplier.onchange = () => (c.supplier = supplier.value.trim());
+  const terms = el("textarea");
+  terms.rows = 3;
+  terms.maxLength = 2000;
+  terms.placeholder = "Paste example terms: fee, service credits, caps, termination.";
+  terms.value = c.terms;
+  terms.setAttribute("aria-label", "Supplier contract terms");
+  terms.onchange = () => (c.terms = terms.value.trim());
   left.replaceChildren(
     div("panel-head", el("h2", "", "My footprint")),
     el("p", "muted", "Describe your operations. Cascade finds every route by which a cascade could reach you, including through organisations you have never dealt with."),
@@ -914,8 +930,11 @@ function footprintForm() {
     el("div", "field", span("", "Where you operate"), states),
     el("label", "field", span("", "Power grid day (empty for the last 24 hours)"), day),
     field("industries", "Industries", "e.g. Food, Beverage & Tobacco", true),
+    el("label", "field", span("", "Supplier contract (optional)"), terms),
+    el("label", "field", span("", "Contract is with"), supplier),
+    el("small", "muted", "Contract terms go to the contract miner, which logs requests. Use example terms, not confidential ones."),
     btn("btn primary", "Find my exposure", runFootprint, icon("target", 16), "Find my exposure", icon("arrow", 15)),
-    el("small", "muted", "Only the domain, names, states and grid day are sent to the exposure service. The organisation name stays in this browser."),
+    el("small", "muted", "Only the domain, names, states, grid day and any contract terms are sent to the exposure service. The organisation name stays in this browser."),
   );
 }
 async function runFootprint() {
@@ -925,7 +944,9 @@ async function runFootprint() {
   $("#sheet").dataset.tab = "right";
   try {
     const { orgName, ...rest } = f;
-    const r = await request("/api/footprint", { ...rest, orgName: "Your organisation" }, 45000);
+    const c = state.footprint.contract;
+    const contracts = c.terms ? [{ supplier: c.supplier || f.suppliers?.[0] || "Your supplier", terms: c.terms }] : [];
+    const r = await request("/api/footprint", { ...rest, contracts, orgName: "Your organisation" }, 45000);
     r.self.name = orgName || "Your organisation";
     state.footprint.result = r;
     state.footprint.route = r.routes.find((x) => x.via) || null;
@@ -962,7 +983,25 @@ function footprintBrief(g) {
           })
         : [el("p", "muted", "No route found. Add suppliers, customers or a domain.")]),
     ),
+    contractSection(r.contracts),
     gridSection(r.grid),
+  );
+}
+function contractSection(c) {
+  if (!c) return null;
+  const money = (o) => (o ? `${o.currency} ${o.amount.toLocaleString("en-AU")}`.trim() : "Not settled");
+  return section(
+    "What your contract gives you",
+    ...c.suppliers.map((s) =>
+      div(
+        "contract",
+        el("strong", "", `If ${s.name} is disrupted`),
+        ...s.lengths.map((x) => div("trow", span("", x.length), span("mono", money(x.owed)), span("muted", x.canTerminate === true ? "you can terminate" : x.canTerminate === false ? "no exit yet" : "exit not settled"))),
+        ...s.missing.map((m) => div("unknown", icon("question", 14), span("", m))),
+        details("How this was worked out", ...s.lengths.flatMap((x) => x.lines.map((l) => el("p", "", `${x.length}: ${l}`))), ...s.assumptions.map((a) => el("p", "assume", a))),
+      ),
+    ),
+    el("small", "muted", c.note),
   );
 }
 // A grid event belongs to a region, not to an incident on the map, so its card opens AEMO's notices instead of a cascade.
