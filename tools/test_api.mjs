@@ -109,6 +109,8 @@ assert.ok(fpNames.json.routes.some((r) => r.route === "supplier" && r.viaName ==
 assert.ok(fpNames.json.routes.some((r) => r.route === "region" && r.regions.includes("VIC")));
 assert.equal(fpNames.json.grid.regions[0].region, "VIC1");
 if (process.env.CASCADE_LIVE !== "1") assert.equal(fpNames.json.grid.regions[0].supplyLost, null);
+assert.ok(fpNames.json.routes[0].depth != null && fpNames.json.routes[0].status === "confirmed", "a confirmed route comes before a documented link");
+assert.ok(fpNames.json.routes.every((r) => !/null/.test(r.statement)));
 assert.equal(fpNames.json.contracts, null, "no contract, no contract result");
 // A pasted contract is asked once, for three lengths. No answer from the miner never hides the routes.
 const fpContract = { suppliers: ["Inghams"], contracts: [{ supplier: "Inghams", terms: "Credit of 5% of the monthly fee per 24 hours." }] };
