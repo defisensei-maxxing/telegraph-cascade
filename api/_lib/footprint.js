@@ -146,9 +146,9 @@ export async function footprint({ orgName = "", domain = "", suppliers = [], cus
         viaName: hit.name,
         route: suppliers.includes(name) ? "supplier" : "customer",
         status: hit.status,
-        depth: (hit.depth ?? 0) + 1,
+        depth: hit.depth == null ? null : hit.depth + 1,
         chain: (chain || []).map((l) => ({ from: l.from, to: l.to, relation: l.relation, status: l.status })),
-        statement: `${hit.name}, which you named as a ${suppliers.includes(name) ? "supplier" : "customer"}, is ${hit.depth === 0 ? "the origin" : `${hit.depth} step(s) from the origin`} of the ${g.seed.name} cascade (${hit.status}).`,
+        statement: `${hit.name}, which you named as a ${suppliers.includes(name) ? "supplier" : "customer"}, is ${hit.depth === 0 ? "the origin of" : hit.depth == null ? "linked by public documents to" : `${hit.depth} step(s) from the origin of`} the ${g.seed.name} cascade (${hit.status}).`,
       });
     }
   }
@@ -209,7 +209,7 @@ export async function footprint({ orgName = "", domain = "", suppliers = [], cus
   const costs = await owed;
   if (costs.call) calls.push(costs.call);
   const rank = { supplier: 0, customer: 0, "shared provider": 1, grid: 2, region: 2, industry: 3 };
-  routes.sort((a, b) => rank[a.route] - rank[b.route] || a.depth - b.depth);
+  routes.sort((a, b) => rank[a.route] - rank[b.route] || (a.depth ?? 99) - (b.depth ?? 99));
   return {
     self,
     routes,
