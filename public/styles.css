@@ -1490,6 +1490,16 @@ pre {
 .grid-event q {
   font-size: 13px;
 }
+.contract {
+  display: grid;
+  gap: 2px;
+}
+.contract .trow {
+  grid-template-columns: 1fr 1fr 1.2fr;
+}
+.contract .trow .muted {
+  text-align: right;
+}
 .field {
   display: grid;
   gap: 6px;

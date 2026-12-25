@@ -486,6 +486,24 @@ export function readHeadlines(data) {
     .slice(0, 12);
 }
 
+// What each supplier owes at each length, and whether the customer may terminate. A supplier with no amount keeps null, never 0.
+export function readContracts(data) {
+  return {
+    suppliers: (data?.suppliers || []).map((s) => ({
+      name: norm(s.supplier),
+      lengths: (s.scenarios || []).map((x) => ({
+        length: x.length,
+        hours: x.hours,
+        owed: Number.isFinite(x.owed?.amount) ? { currency: x.owed.currency || "", amount: x.owed.amount } : null,
+        canTerminate: typeof x.can_terminate === "boolean" ? x.can_terminate : null,
+        lines: (x.lines || []).map(norm),
+      })),
+      assumptions: (s.assumptions || []).map(norm),
+      missing: (s.missing || []).map(norm),
+    })),
+    missing: (data?.missing || []).map(norm),
+  };
+}
 export function readObligations(data) {
   const rep = data?.reporting;
   return {

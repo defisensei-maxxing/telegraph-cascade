@@ -4,7 +4,7 @@
 // shares a provider with organisations in a cascade (public DNS, through Telegraph); it operates in a region or
 // industry that a cascade's evidence names; or AEMO reported a grid event in a region where it operates. A route is exposure to investigate, never a finding of compromise.
 import { ask } from "./telegraph.js";
-import { MINERS, readInfrastructure, readGridEvents, keyOf } from "./capabilities.js";
+import { MINERS, readInfrastructure, readGridEvents, readContracts, keyOf } from "./capabilities.js";
 import { listed } from "./entities.js";
 import { loadCascades } from "./detonate.js";
 import { pathTo } from "../../public/core.js";
@@ -93,7 +93,35 @@ async function gridExposure({ states, gridDate, env }) {
   };
 }
 
-export async function footprint({ orgName = "", domain = "", suppliers = [], customers = [], states = [], industries = [], gridDate = "", env = process.env } = {}) {
+// What named suppliers would owe, and whether you could leave, if a disruption lasted a day, a week or a month.
+// Only the terms you paste decide it. The lengths are hypothetical: no source says how long a real disruption will last.
+const LENGTHS = [24, 168, 720];
+export function contractList(v) {
+  return (Array.isArray(v) ? v : [])
+    .filter((c) => c && typeof c.terms === "string" && c.terms.trim())
+    .slice(0, 3)
+    .map((c) => ({ supplier: (typeof c.supplier === "string" && c.supplier.trim().slice(0, 80)) || "Your supplier", terms: c.terms.trim().slice(0, 2000) }));
+}
+async function contractCosts(contracts, env) {
+  const list = contractList(contracts);
+  if (!list.length) return { contracts: null, call: null };
+  const r = await ask(MINERS.obligations, { contracts: list, lasts_hours: LENGTHS }, { question: `What would ${list.map((c) => c.supplier).join(", ")} owe after 24 hours, 7 days and 30 days?`, env, timeout: 20_000, useCache: false });
+  const read = r.ok ? readContracts(r.data) : null;
+  return {
+    contracts: {
+      ok: !!read?.suppliers.length,
+      suppliers: read?.suppliers || [],
+      missing: read?.missing || [],
+      note: read?.suppliers.length
+        ? "Hypothetical lengths applied to the terms you pasted. This is not legal advice and not a forecast."
+        : "The contract miner did not answer, so nothing is shown. Your routes are not affected.",
+      callId: r.provenance.id,
+    },
+    call: r.provenance,
+  };
+}
+
+export async function footprint({ orgName = "", domain = "", suppliers = [], customers = [], states = [], industries = [], gridDate = "", contracts = [], env = process.env } = {}) {
   const cascades = loadCascades();
   const names = [...suppliers, ...customers].filter((x) => typeof x === "string").map((x) => x.trim().slice(0, 80)).filter(Boolean).slice(0, 20);
   const routes = [];
@@ -102,6 +130,7 @@ export async function footprint({ orgName = "", domain = "", suppliers = [], cus
 
   // Asked alongside the other routes, because reading a day of notices can take most of the time allowed.
   const power = gridExposure({ states, gridDate, env });
+  const owed = contractCosts(contracts, env);
 
   for (const g of cascades) {
     // 1. Named counterparties that appear in the cascade.
@@ -177,12 +206,15 @@ export async function footprint({ orgName = "", domain = "", suppliers = [], cus
   const { grid, routes: gridRoutes, call } = await power;
   routes.push(...gridRoutes);
   if (call) calls.push(call);
+  const costs = await owed;
+  if (costs.call) calls.push(costs.call);
   const rank = { supplier: 0, customer: 0, "shared provider": 1, grid: 2, region: 2, industry: 3 };
   routes.sort((a, b) => rank[a.route] - rank[b.route] || a.depth - b.depth);
   return {
     self,
     routes,
     grid,
+    contracts: costs.contracts,
     direct: routes.filter((r) => ["supplier", "customer"].includes(r.route)).length,
     indirect: routes.filter((r) => !["supplier", "customer"].includes(r.route)).length,
     calls,

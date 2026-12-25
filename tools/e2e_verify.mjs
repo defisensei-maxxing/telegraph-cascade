@@ -107,6 +107,13 @@ try {
         await page.getByRole("button", { name: "Find my exposure" }).click();
         await page.waitForSelector(".route", { timeout: 45000 });
         assert.match(await page.locator(".panel.right").innerText(), /Inghams, which you named as a supplier/);
+        assert.doesNotMatch(await page.locator(".panel.right").innerText(), /What your contract gives you/);
+        // Contract terms are sent once and never written to storage.
+        await page.locator('textarea[aria-label="Supplier contract terms"]').fill("Credit of 5% of the monthly fee per 24 hours.");
+        await page.locator('textarea[aria-label="Supplier contract terms"]').dispatchEvent("change");
+        await page.getByRole("button", { name: "Find my exposure" }).click();
+        await page.getByText("What your contract gives you").waitFor({ timeout: 45000 });
+        assert.ok(!(await page.evaluate(() => JSON.stringify(localStorage))).includes("5% of the monthly fee"), "contract terms stay out of storage");
         // Reduced motion: no running animations on the stage.
         await page.emulateMedia({ reducedMotion: "reduce" });
         await page.goto(`${base}/live`, { waitUntil: "domcontentloaded" });
